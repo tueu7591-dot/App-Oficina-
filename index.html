@@ -1,0 +1,1891 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes" />
+    <title>Oficina Moto - Estoque, Vendas, Orçamento e Óleo</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        /* ===== RESET & BASE ===== */
+        * { margin:0; padding:0; box-sizing:border-box; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+        body { background:#0a0a0a; color:#ffffff; min-height:100vh; display:flex; justify-content:center; align-items:flex-start; padding:12px 0 90px 0; }
+        #app { max-width:440px; width:100%; background:#1a1a1a; border-radius:32px 32px 0 0; box-shadow:0 20px 60px rgba(0,0,0,0.9); overflow:hidden; padding:20px 18px 20px; padding-bottom:80px; }
+
+        /* ===== HEADER ===== */
+        .header { display:flex; align-items:center; justify-content:space-between; margin-bottom:24px; padding-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08); }
+        .header h1 { font-size:1.7rem; font-weight:700; color:#fff; letter-spacing:-0.02em; background:linear-gradient(135deg,#FFD700,#FFA500); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+        .header h1 small { font-size:0.65rem; font-weight:400; color:#8896a6; -webkit-text-fill-color:#8896a6; display:block; line-height:1.2; letter-spacing:0.02em; }
+        .badge-total { background:rgba(255,215,0,0.15); color:#FFD700; padding:6px 14px; border-radius:40px; font-weight:600; font-size:0.75rem; border:1px solid rgba(255,215,0,0.25); backdrop-filter:blur(4px); white-space:nowrap; }
+
+        /* ===== PAINÉIS ===== */
+        .painel { display:none; animation:fadeSlide 0.3s ease; }
+        .painel.ativo { display:block; }
+        @keyframes fadeSlide { 0%{opacity:0.3;transform:translateY(8px);} 100%{opacity:1;transform:translateY(0);} }
+
+        /* ===== CARDS ===== */
+        .card { background:#222222; border-radius:20px; padding:18px 16px; margin-bottom:16px; box-shadow:0 6px 16px rgba(0,0,0,0.5); border:1px solid rgba(255,255,255,0.05); transition:border-color 0.2s; }
+        .card h3 { font-size:0.95rem; font-weight:600; color:#FFD700; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; gap:8px; letter-spacing:0.01em; }
+        .card h3 .btn-minimizar { background:rgba(255,255,255,0.06); border:none; color:#8896a6; font-size:1.2rem; cursor:pointer; padding:0 8px; border-radius:30px; line-height:1.8; transition:0.2s; }
+        .card h3 .btn-minimizar:hover { background:rgba(255,255,255,0.12); color:#FFD700; }
+
+        /* ===== FILTRO DATA ===== */
+        .filtro-data { display:flex; align-items:center; gap:10px; margin-bottom:12px; flex-wrap:wrap; }
+        .filtro-data label { font-size:0.75rem; font-weight:500; color:#8896a6; text-transform:uppercase; letter-spacing:0.04em; }
+        .filtro-data input[type="date"] { flex:1; padding:8px 14px; border-radius:40px; border:none; background:#2a2a2a; color:#ffffff; font-size:0.85rem; outline:none; transition:background 0.2s; min-width:120px; }
+        .filtro-data input[type="date"]:focus { background:#333333; box-shadow:0 0 0 2px rgba(255,215,0,0.2); }
+        .filtro-data .btn-limpar-filtro { background:rgba(255,255,255,0.06); border:none; color:#8896a6; padding:8px 14px; border-radius:40px; cursor:pointer; font-size:0.8rem; transition:0.2s; }
+        .filtro-data .btn-limpar-filtro:hover { background:rgba(255,255,255,0.12); color:#ffffff; }
+        .total-dia { background:#222222; padding:8px 14px; border-radius:30px; text-align:center; font-weight:700; font-size:0.9rem; color:#4ade80; border:1px solid rgba(74,222,128,0.15); margin-top:8px; display:none; }
+        .total-dia.visivel { display:block; }
+
+        /* ===== FORMULÁRIO ===== */
+        .form-col { display:flex; flex-direction:column; gap:12px; }
+        .form-col .campo { display:flex; flex-direction:column; gap:4px; }
+        .form-col .campo label { font-size:0.7rem; font-weight:500; color:#8896a6; text-transform:uppercase; letter-spacing:0.04em; margin-left:4px; }
+        .form-col input, .form-col select, .form-col button { width:100%; padding:12px 16px; border-radius:40px; border:none; background:#2a2a2a; color:#ffffff; font-size:0.95rem; outline:none; box-sizing:border-box; transition:background 0.2s,box-shadow 0.2s; }
+        .form-col input::placeholder { color:#6a7a8a; font-weight:400; }
+        .form-col input:focus, .form-col select:focus { background:#333333; box-shadow:0 0 0 2px rgba(255,215,0,0.3); }
+        .form-col select { appearance:none; -webkit-appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238896a6' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 14px center; padding-right:36px; cursor:pointer; }
+        .form-col select option { background:#333333; color:#ffffff; }
+        .form-col button { background:linear-gradient(135deg,#FFD700,#FF8C00); color:#0a0a0a; font-weight:700; cursor:pointer; transition:0.2s; border:none; box-shadow:0 4px 12px rgba(255,215,0,0.25); }
+        .form-col button:hover { transform:scale(1.01); box-shadow:0 6px 20px rgba(255,215,0,0.35); }
+        .form-col button:active { transform:scale(0.98); }
+
+        /* ===== LINHA DUPLA ===== */
+        .linha-dupla { display:flex; gap:0; align-items:stretch; flex-wrap:nowrap; width:100%; }
+        .linha-dupla .campo { flex:1; min-width:0; }
+        .linha-dupla .campo .controle-qtd { width:100%; justify-content:center; background:#2a2a2a; border-radius:40px; padding:2px 4px; }
+        .linha-dupla .campo:first-child .controle-qtd { border-radius:40px 0 0 40px; }
+        .linha-dupla .campo:last-child .controle-qtd { border-radius:0 40px 40px 0; }
+        .linha-dupla .campo label { display:block; text-align:center; font-size:0.7rem; color:#8896a6; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:2px; }
+
+        /* ===== CONTROLE DE QUANTIDADE ===== */
+        .controle-qtd { display:flex; align-items:center; gap:4px; justify-content:center; background:#2a2a2a; border-radius:40px; padding:2px 6px; width:fit-content; }
+        .controle-qtd .btn-qtd { background:transparent; border:none; color:#ffffff; font-size:1.4rem; font-weight:600; width:36px; height:36px; border-radius:40px; cursor:pointer; transition:0.2s; display:flex; align-items:center; justify-content:center; }
+        .controle-qtd .btn-qtd:hover { background:rgba(255,255,255,0.08); }
+        .controle-qtd .btn-qtd:active { transform:scale(0.95); }
+        .controle-qtd .qtd-valor { font-size:1.1rem; font-weight:600; min-width:30px; text-align:center; color:#ffffff; }
+
+        /* ===== BUSCA ===== */
+        .busca-wrapper { position:relative; width:100%; }
+        .busca-wrapper input { width:100%; padding:14px 18px; border-radius:40px; border:none; background:#2a2a2a; color:#ffffff; font-size:1rem; outline:none; transition:background 0.2s,box-shadow 0.2s; box-sizing:border-box; }
+        .busca-wrapper input::placeholder { color:#6a7a8a; }
+        .busca-wrapper input:focus { background:#333333; box-shadow:0 0 0 2px rgba(255,215,0,0.3); }
+        .sugestoes { position:absolute; top:100%; left:0; right:0; background:#222222; border-radius:16px; margin-top:6px; max-height:220px; overflow-y:auto; z-index:50; border:1px solid rgba(255,255,255,0.08); box-shadow:0 8px 24px rgba(0,0,0,0.6); display:none; }
+        .sugestoes .sugestao-item { padding:10px 16px; cursor:pointer; border-bottom:1px solid rgba(255,255,255,0.04); transition:background 0.15s; font-size:0.95rem; }
+        .sugestoes .sugestao-item:last-child { border-bottom:none; }
+        .sugestoes .sugestao-item:hover { background:#333333; }
+        .sugestoes .sugestao-item .detalhe { font-size:0.7rem; color:#6a7a8a; margin-left:6px; }
+
+        /* ===== PORCENTAGEM DE LUCRO ===== */
+        .porcentagem-lucro { background:#222222; padding:10px 16px; border-radius:40px; text-align:center; font-weight:700; font-size:0.95rem; color:#4ade80; border:1px solid rgba(74,222,128,0.2); transition:0.3s; }
+        .porcentagem-lucro.negativa { color:#f87171; border-color:rgba(248,113,113,0.25); }
+
+        /* ===== FILTRO CATEGORIA ===== */
+        .filtro-categoria { display:flex; gap:8px; align-items:center; margin-bottom:12px; }
+        .filtro-categoria label { font-size:0.75rem; font-weight:500; color:#8896a6; text-transform:uppercase; letter-spacing:0.04em; }
+        .filtro-categoria select { flex:1; padding:8px 14px; border-radius:40px; border:none; background:#2a2a2a; color:#ffffff; font-size:0.85rem; outline:none; transition:background 0.2s; appearance:none; -webkit-appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238896a6' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 14px center; padding-right:36px; cursor:pointer; }
+        .filtro-categoria select option { background:#333333; color:#ffffff; }
+        .filtro-categoria select:focus { background-color:#333333; box-shadow:0 0 0 2px rgba(255,215,0,0.2); }
+
+        /* ===== LISTA DE ESTOQUE ===== */
+        .lista-estoque { max-height:340px; overflow-y:auto; margin-bottom:4px; padding-right:4px; }
+        .lista-estoque.minimizado { display:none; }
+        .item-estoque { display:flex; justify-content:space-between; align-items:center; background:#222222; padding:6px 8px; border-radius:12px; margin-bottom:6px; border-left:4px solid #FFD700; transition:border-color 0.3s,background 0.2s; }
+        .item-estoque.status-ok { border-left-color:#4ade80; }
+        .item-estoque.status-alerta { border-left-color:#f87171; }
+        .item-estoque:hover { background:#2a2a2a; }
+        .item-estoque .info { display:flex; flex-direction:column; flex:1; gap:1px; min-width:0; margin-right:4px; }
+        .item-estoque .nome { font-weight:600; font-size:0.8rem; color:#ffffff; cursor:pointer; transition:color 0.15s; width:100%; }
+        .item-estoque .nome:hover { color:#FFD700; }
+        .item-estoque .nome .input-editar-estoque { display:block; width:100%; box-sizing:border-box; background:#2a2a2a; border:1px solid #FFD700; border-radius:30px; color:#ffffff; padding:4px 8px; font-size:0.8rem; outline:none; cursor:text; margin:0; }
+        .item-estoque .categoria { font-size:0.6rem; color:#6a7a8a; font-weight:400; }
+        .item-estoque .fornecedor { font-size:0.6rem; color:#8896a6; font-weight:400; }
+        .item-estoque .preco { font-size:0.6rem; color:#8896a6; }
+        .item-estoque .lucro { font-size:0.6rem; font-weight:600; color:#4ade80; margin-top:0px; }
+        .item-estoque .lucro.negativo { color:#f87171; }
+        .item-estoque .minimo { font-size:0.55rem; color:#6a7a8a; margin-top:0px; }
+        .item-estoque .qtd { background:#0a0a0a; padding:2px 6px; border-radius:40px; font-weight:700; font-size:0.7rem; color:#FFD700; margin:0 4px; min-width:24px; text-align:center; }
+        .item-estoque .acoes { display:flex; gap:2px; }
+        .item-estoque .acoes button { background:none; border:none; color:#8896a6; font-size:0.9rem; padding:2px 4px; cursor:pointer; border-radius:30px; transition:0.15s; line-height:1; }
+        .item-estoque .acoes button:hover { background:rgba(255,255,255,0.08); color:#ffffff; }
+        .item-estoque .acoes button.excluir { color:#f87171; }
+        .item-estoque .acoes button.excluir:hover { background:rgba(248,113,113,0.15); color:#fca5a5; }
+
+        /* ===== VENDAS ===== */
+        .venda-busca { display:flex; flex-direction:column; gap:12px; }
+        .venda-busca .linha-qtd { display:flex; align-items:center; gap:8px; justify-content:center; }
+        .venda-busca .linha-qtd label { font-size:0.8rem; font-weight:500; color:#8896a6; text-transform:uppercase; letter-spacing:0.04em; }
+        .venda-busca .linha-qtd .btn-qtd { background:#2a2a2a; border:none; color:#ffffff; font-size:1.4rem; font-weight:600; width:44px; height:44px; border-radius:40px; cursor:pointer; transition:0.2s; display:flex; align-items:center; justify-content:center; }
+        .venda-busca .linha-qtd .btn-qtd:hover { background:#3a3a3a; }
+        .venda-busca .linha-qtd .btn-qtd:active { transform:scale(0.95); }
+        .venda-busca .linha-qtd input { width:70px; text-align:center; padding:10px 6px; border-radius:40px; border:none; background:#2a2a2a; color:#ffffff; font-size:1rem; font-weight:600; outline:none; transition:background 0.2s; }
+        .venda-busca .linha-qtd input:focus { background:#333333; box-shadow:0 0 0 2px rgba(255,215,0,0.3); }
+        .botoes-venda { display:flex; gap:10px; }
+        .botoes-venda button { flex:1; padding:14px; border-radius:40px; border:none; font-weight:700; font-size:1rem; cursor:pointer; transition:0.2s; }
+        .botoes-venda .btn-adicionar { background:linear-gradient(135deg,#1E90FF,#0066CC); color:#fff; box-shadow:0 4px 12px rgba(30,144,255,0.25); }
+        .botoes-venda .btn-adicionar:hover { transform:scale(1.01); box-shadow:0 6px 20px rgba(30,144,255,0.35); }
+        .botoes-venda .btn-finalizar { background:linear-gradient(135deg,#FFD700,#FF8C00); color:#0a0a0a; box-shadow:0 4px 12px rgba(255,215,0,0.25); }
+        .botoes-venda .btn-finalizar:hover { transform:scale(1.01); box-shadow:0 6px 20px rgba(255,215,0,0.35); }
+        .botoes-venda button:active { transform:scale(0.98); }
+        .carrinho { margin-top:12px; max-height:200px; overflow-y:auto; }
+        .carrinho .item-carrinho { display:flex; justify-content:space-between; align-items:center; background:#222222; padding:8px 12px; border-radius:12px; margin-bottom:6px; border-left:3px solid #1E90FF; }
+        .carrinho .item-carrinho .info-carrinho { display:flex; gap:12px; font-size:0.9rem; align-items:baseline; }
+        .carrinho .item-carrinho .info-carrinho .nome { font-weight:500; }
+        .carrinho .item-carrinho .info-carrinho .qtd { color:#FFD700; font-weight:600; }
+        .carrinho .item-carrinho .remover-carrinho { background:none; border:none; color:#f87171; font-size:1.1rem; cursor:pointer; padding:0 6px; border-radius:30px; transition:0.15s; }
+        .carrinho .item-carrinho .remover-carrinho:hover { background:rgba(248,113,113,0.15); }
+        .carrinho-vazio { color:#6a7a8a; text-align:center; padding:12px 0; font-size:0.9rem; }
+
+        /* ===== RESUMO DE VENDAS ===== */
+        .bloco-resumo { display:flex; gap:8px; flex-wrap:wrap; justify-content:space-around; margin-bottom:4px; }
+        .bloco-resumo .item-resumo { background:#222222; padding:10px 4px; border-radius:14px; flex:1 0 calc(33.33% - 8px); min-width:70px; text-align:center; border:1px solid rgba(255,255,255,0.04); }
+        .bloco-resumo .item-resumo .label { font-size:0.6rem; color:#6a7a8a; text-transform:uppercase; letter-spacing:0.04em; }
+        .bloco-resumo .item-resumo .valor { font-size:1rem; font-weight:700; margin-top:2px; }
+        .bloco-resumo .item-resumo .valor.verde { color:#4ade80; }
+        .bloco-resumo .item-resumo .valor.laranja { color:#FFD700; }
+        .bloco-resumo .item-resumo .valor.roxo { color:#a78bfa; }
+        .bloco-resumo .item-resumo .valor.azul { color:#1E90FF; }
+        .bloco-resumo .item-resumo .valor.rosa { color:#f472b6; }
+        .bloco-resumo .item-resumo .valor.ciano { color:#22d3ee; }
+        .bloco-resumo .item-resumo .valor.amarelo { color:#FFD700; }
+
+        /* ===== HISTÓRICO DE VENDAS ===== */
+        .lista-vendas { max-height:280px; overflow-y:auto; }
+        .lista-vendas.minimizado { display:none; }
+        .venda-item { display:flex; justify-content:space-between; align-items:center; background:#222222; padding:10px 14px; border-radius:14px; margin-bottom:8px; border-left:4px solid #4ade80; }
+        .venda-item .info-venda { display:flex; gap:12px; font-size:0.9rem; align-items:baseline; flex-wrap:wrap; }
+        .venda-item .info-venda .data { color:#6a7a8a; font-size:0.7rem; }
+        .venda-item .total { font-weight:700; color:#FFD700; }
+        .venda-item .btn-excluir-venda { background:none; border:none; color:#f87171; font-size:1.1rem; cursor:pointer; padding:4px 8px; border-radius:30px; transition:0.15s; }
+        .venda-item .btn-excluir-venda:hover { background:rgba(248,113,113,0.15); }
+
+        /* ===== FALTAS ===== */
+        .faltas-lista { max-height:260px; overflow-y:auto; margin-top:6px; }
+        .faltas-lista .item-falta { display:flex; align-items:center; background:#222222; padding:6px 8px; border-radius:12px; margin-bottom:6px; border-left:4px solid #f87171; gap:4px; }
+        .faltas-lista .item-falta .info-falta { display:flex; flex-direction:column; flex:1; gap:0; min-width:0; }
+        .faltas-lista .item-falta .nome-falta-texto { font-weight:600; font-size:0.85rem; color:#ffffff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; transition:color 0.15s; }
+        .faltas-lista .item-falta .nome-falta-texto:hover { color:#FFD700; }
+        .faltas-lista .item-falta .input-editar { background:#2a2a2a; border:1px solid #FFD700; border-radius:30px; color:#ffffff; padding:2px 8px; font-size:0.85rem; outline:none; width:100%; min-width:60px; }
+        .faltas-lista .item-falta .status-falta { font-size:0.6rem; margin-top:0; line-height:1.2; }
+        .faltas-lista .item-falta .status-falta.em-estoque { color:#4ade80; }
+        .faltas-lista .item-falta .status-falta.sem-estoque { color:#f87171; }
+        .faltas-lista .item-falta .acoes-falta { display:flex; align-items:center; gap:2px; flex-shrink:0; }
+        .faltas-lista .item-falta .acoes-falta .controle-qtd { background:transparent; padding:0; gap:0; }
+        .faltas-lista .item-falta .acoes-falta .controle-qtd .btn-qtd { width:24px; height:24px; font-size:1rem; padding:0; }
+        .faltas-lista .item-falta .acoes-falta .controle-qtd .qtd-valor { font-size:0.85rem; min-width:20px; }
+        .faltas-lista .item-falta .remover-falta { background:none; border:none; color:#f87171; font-size:0.9rem; cursor:pointer; padding:2px 4px; border-radius:20px; transition:0.15s; }
+        .faltas-lista .item-falta .remover-falta:hover { background:rgba(248,113,113,0.15); }
+        .faltas-lista .item-falta .checkbox-falta { margin-right:4px; accent-color:#FFD700; width:16px; height:16px; cursor:pointer; flex-shrink:0; }
+        .selecionados-info { font-size:0.75rem; color:#8896a6; padding:2px 0 6px 0; text-align:center; }
+
+        /* ===== BOTÕES ===== */
+        .btn-whatsapp { background:linear-gradient(135deg,#25D366,#128C7E) !important; color:#fff !important; box-shadow:0 4px 12px rgba(37,211,102,0.3); margin-top:4px; }
+        .btn-whatsapp:hover { transform:scale(1.01); box-shadow:0 6px 20px rgba(37,211,102,0.4); }
+        .btn-whatsapp:disabled { opacity:0.5; cursor:not-allowed; transform:none !important; }
+        .btn-copiar { background:linear-gradient(135deg,#1E90FF,#0066CC) !important; color:#fff !important; box-shadow:0 4px 12px rgba(30,144,255,0.25); }
+        .btn-copiar:hover { transform:scale(1.01); box-shadow:0 6px 20px rgba(30,144,255,0.35); }
+        .btn-limpar-orc { background:#f87171; color:#fff; border:none; padding:10px 20px; border-radius:40px; font-weight:700; cursor:pointer; transition:0.2s; }
+        .btn-limpar-orc:hover { background:#ef4444; }
+        .falta-adicionar { display:flex; flex-direction:column; gap:8px; }
+        .falta-adicionar input { width:100%; padding:12px 16px; border-radius:40px; border:none; background:#2a2a2a; color:#ffffff; font-size:0.95rem; outline:none; transition:background 0.2s,box-shadow 0.2s; }
+        .falta-adicionar input::placeholder { color:#6a7a8a; }
+        .falta-adicionar input:focus { background:#333333; box-shadow:0 0 0 2px rgba(255,215,0,0.3); }
+        .falta-adicionar .linha-actions { display:flex; gap:8px; align-items:center; justify-content:center; }
+        .falta-adicionar .linha-actions .controle-qtd { flex-shrink:0; background:#2a2a2a; padding:2px 6px; }
+        .falta-adicionar .linha-actions .controle-qtd .btn-qtd { width:32px; height:32px; font-size:1.1rem; }
+        .falta-adicionar .linha-actions .controle-qtd .qtd-valor { font-size:0.95rem; min-width:24px; }
+        .falta-adicionar .linha-actions button { flex:0 0 auto; background:linear-gradient(135deg,#1E90FF,#0066CC); border:none; color:#fff; padding:10px 16px; border-radius:40px; font-weight:700; font-size:0.85rem; cursor:pointer; transition:0.2s; white-space:nowrap; }
+        .falta-adicionar .linha-actions button:hover { transform:scale(1.01); box-shadow:0 6px 20px rgba(30,144,255,0.35); }
+        .status-verificacao { font-size:0.75rem; font-weight:500; padding:2px 0; min-height:20px; }
+        .status-verificacao .encontrado { color:#4ade80; }
+        .status-verificacao .nao-encontrado { color:#f87171; }
+
+        /* ===== ORÇAMENTO ===== */
+        .orcamento-busca .linha-qtd { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px; }
+        .orcamento-busca .linha-qtd label { font-size:0.8rem; font-weight:500; color:#8896a6; text-transform:uppercase; letter-spacing:0.04em; }
+        .orcamento-busca .linha-qtd .btn-qtd { background:#2a2a2a; border:none; color:#ffffff; font-size:1.2rem; font-weight:600; width:36px; height:36px; border-radius:40px; cursor:pointer; transition:0.2s; display:flex; align-items:center; justify-content:center; }
+        .orcamento-busca .linha-qtd .btn-qtd:hover { background:#3a3a3a; }
+        .orcamento-busca .linha-qtd input[type="number"] { width:60px; text-align:center; padding:8px 4px; border-radius:40px; border:none; background:#2a2a2a; color:#ffffff; font-size:1rem; font-weight:600; outline:none; }
+        .orcamento-busca .linha-qtd input[type="number"]:focus { background:#333333; box-shadow:0 0 0 2px rgba(255,215,0,0.3); }
+        .orcamento-busca .linha-qtd .btn-adicionar { background:linear-gradient(135deg,#1E90FF,#0066CC); color:#fff; border:none; padding:8px 16px; border-radius:40px; font-weight:700; font-size:0.85rem; cursor:pointer; transition:0.2s; }
+        .orcamento-busca .linha-qtd .btn-adicionar:hover { transform:scale(1.01); box-shadow:0 6px 20px rgba(30,144,255,0.35); }
+        .item-orcamento { display:flex; justify-content:space-between; align-items:center; background:#222222; padding:8px 12px; border-radius:12px; margin-bottom:6px; border-left:3px solid #FFD700; gap:6px; }
+        .item-orcamento .info-orc { display:flex; flex-wrap:wrap; gap:8px; align-items:baseline; font-size:0.9rem; flex:1; }
+        .item-orcamento .info-orc .nome { font-weight:500; }
+        .item-orcamento .info-orc .detalhe { color:#8896a6; font-size:0.8rem; }
+        .item-orcamento .info-orc .subtotal { color:#FFD700; font-weight:600; }
+        .item-orcamento .remover-orc { background:none; border:none; color:#f87171; font-size:1.1rem; cursor:pointer; padding:0 4px; border-radius:30px; transition:0.15s; }
+        .item-orcamento .remover-orc:hover { background:rgba(248,113,113,0.15); }
+        .orc-vazio { color:#6a7a8a; text-align:center; padding:12px 0; font-size:0.9rem; }
+
+        /* ===== CAMPOS EXTRAS ORÇAMENTO ===== */
+        .orcamento-campos-extras { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
+        .orcamento-campos-extras .campo-full { grid-column:1 / -1; }
+        .orcamento-campos-extras label { font-size:0.7rem; font-weight:500; color:#8896a6; text-transform:uppercase; letter-spacing:0.04em; }
+        .orcamento-campos-extras input, .orcamento-campos-extras textarea { width:100%; padding:8px 12px; border-radius:40px; border:none; background:#2a2a2a; color:#ffffff; font-size:0.85rem; outline:none; box-sizing:border-box; }
+        .orcamento-campos-extras textarea { border-radius:16px; resize:vertical; min-height:50px; }
+
+        /* ===== BOTÕES ORÇAMENTO ===== */
+        .orcamento-botoes { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+        .orcamento-botoes button { padding:10px 12px; border-radius:40px; border:none; font-weight:700; font-size:0.85rem; cursor:pointer; transition:0.2s; flex:1; min-width:60px; }
+
+        /* ===== MODAIS ===== */
+        .modal-venda { display:none; position:fixed; top:0; left:0; width:100%; height:100%; z-index:300; align-items:center; justify-content:center; animation:fadeIn 0.25s ease; background:rgba(0,0,0,0.8); backdrop-filter:blur(4px); }
+        .modal-venda.aberto { display:flex; }
+        .modal-venda-content { background:#222222; border-radius:24px; padding:28px 24px 20px; max-width:380px; width:90%; border:1px solid rgba(255,255,255,0.06); box-shadow:0 20px 50px rgba(0,0,0,0.7); max-height:90vh; overflow-y:auto; }
+        .modal-venda-content h3 { color:#4ade80; font-size:1.2rem; margin-bottom:12px; text-align:center; }
+        .modal-venda-content .resumo-venda { background:#1a1a1a; border-radius:12px; padding:12px; margin:10px 0; font-size:0.9rem; line-height:1.6; border-left:4px solid #FFD700; }
+        .modal-venda-content .resumo-venda .linha { display:flex; justify-content:space-between; padding:2px 0; border-bottom:1px solid rgba(255,255,255,0.04); }
+        .modal-venda-content .resumo-venda .total { font-weight:700; color:#FFD700; font-size:1.1rem; border-bottom:none; padding-top:6px; }
+        .modal-venda-content .botoes-venda-modal { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+        .modal-venda-content .botoes-venda-modal button { padding:12px; border-radius:40px; border:none; font-weight:700; font-size:0.95rem; cursor:pointer; transition:0.2s; width:100%; }
+        .modal-venda-content .botoes-venda-modal .btn-whatsapp-modal { background:linear-gradient(135deg,#25D366,#128C7E); color:#fff; }
+        .modal-venda-content .botoes-venda-modal .btn-whatsapp-modal:hover { transform:scale(1.01); box-shadow:0 6px 20px rgba(37,211,102,0.4); }
+        .modal-venda-content .botoes-venda-modal .btn-fechar-modal { background:rgba(255,255,255,0.08); color:#8896a6; }
+        .modal-venda-content .botoes-venda-modal .btn-fechar-modal:hover { background:rgba(255,255,255,0.15); color:#ffffff; }
+
+        /* ===== RODAPÉ ===== */
+        .rodape { position:fixed; bottom:0; left:50%; transform:translateX(-50%); max-width:440px; width:100%; background:#1a1a1a; padding:6px 8px 12px; border-radius:28px 28px 0 0; box-shadow:0 -6px 30px rgba(0,0,0,0.8); z-index:100; border-top:1px solid rgba(255,255,255,0.05); backdrop-filter:blur(8px); }
+        .rodape .tabs { display:flex; gap:4px; background:#222222; border-radius:40px; padding:4px; }
+        .rodape .tabs button { flex:1; padding:12px 0; border:none; background:transparent; color:#6a7a8a; font-weight:600; font-size:0.9rem; border-radius:30px; transition:0.25s; cursor:pointer; letter-spacing:0.02em; text-align:center; line-height:1.4; }
+        .rodape .tabs button.ativo { background:linear-gradient(135deg,#FFD700,#FF8C00); color:#0a0a0a; box-shadow:0 4px 14px rgba(255,215,0,0.3); }
+        .rodape .tabs button:hover:not(.ativo) { color:#ffffff; }
+
+        /* ===== MODAL PAGAMENTO ===== */
+        .modal-pagamento { display:none; position:fixed; top:0; left:0; width:100%; height:100%; z-index:200; align-items:center; justify-content:center; animation:fadeIn 0.25s ease; }
+        .modal-pagamento.aberto { display:flex; }
+        @keyframes fadeIn { 0%{opacity:0;transform:scale(0.95);} 100%{opacity:1;transform:scale(1);} }
+        .modal-overlay { background:rgba(0,0,0,0.8); width:100%; height:100%; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(4px); }
+        .modal-content { background:#222222; border-radius:24px; padding:28px 24px 20px; max-width:340px; width:90%; text-align:center; border:1px solid rgba(255,255,255,0.06); box-shadow:0 20px 50px rgba(0,0,0,0.7); }
+        .modal-content h3 { color:#FFD700; font-size:1.1rem; margin-bottom:18px; font-weight:600; }
+        .opcoes-pagamento { display:flex; flex-direction:column; gap:10px; margin-bottom:16px; }
+        .opcao-pagamento { background:#2a2a2a; border:none; padding:14px 12px; border-radius:40px; color:#ffffff; font-size:1rem; font-weight:500; cursor:pointer; transition:0.2s; text-align:center; }
+        .opcao-pagamento:hover { background:#3a3a3a; transform:scale(1.01); }
+        .opcao-pagamento:active { transform:scale(0.98); }
+        .btn-cancelar-pagamento { background:none; border:none; color:#6a7a8a; font-size:0.85rem; cursor:pointer; padding:8px 16px; transition:0.2s; }
+        .btn-cancelar-pagamento:hover { color:#ffffff; }
+
+        /* ===== SCROLL ===== */
+        ::-webkit-scrollbar { width:4px; }
+        ::-webkit-scrollbar-track { background:#222222; border-radius:10px; }
+        ::-webkit-scrollbar-thumb { background:#FFD700; border-radius:10px; }
+
+        /* ===== RESPONSIVO ===== */
+        @media (max-width:420px) {
+            .header h1 { font-size:1.4rem; }
+            .badge-total { font-size:0.65rem; padding:4px 12px; }
+            .rodape .tabs button { font-size:0.8rem; padding:10px 0; }
+            .busca-wrapper input { font-size:0.9rem; padding:12px 14px; }
+            .venda-busca .linha-qtd input { width:60px; }
+            .botoes-venda button { font-size:0.9rem; padding:12px; }
+            .bloco-resumo .item-resumo .valor { font-size:0.9rem; }
+            .bloco-resumo .item-resumo { flex:1 0 calc(50% - 8px); padding:8px 2px; }
+            .modal-content { padding:20px 16px; }
+            .opcao-pagamento { font-size:0.9rem; padding:12px; }
+            .controle-qtd .btn-qtd { width:30px; height:30px; font-size:1.2rem; }
+            .controle-qtd .qtd-valor { font-size:1rem; min-width:24px; }
+            .linha-dupla .campo .controle-qtd { padding:2px 2px; }
+            .falta-adicionar .linha-actions { flex-wrap:wrap; }
+            .falta-adicionar .linha-actions button { flex:1 0 100%; }
+            .faltas-lista .item-falta .checkbox-falta { width:14px; height:14px; }
+            .faltas-lista .item-falta .nome-falta-texto { font-size:0.8rem; }
+            .faltas-lista .item-falta .acoes-falta .controle-qtd .btn-qtd { width:20px; height:20px; font-size:0.9rem; }
+            .faltas-lista .item-falta .acoes-falta .controle-qtd .qtd-valor { font-size:0.8rem; min-width:18px; }
+            .faltas-lista .item-falta { padding:4px 6px; }
+            .faltas-lista .item-falta .input-editar { font-size:0.8rem; }
+            .item-estoque .nome .input-editar-estoque { font-size:0.75rem; }
+            .orcamento-busca .linha-qtd { justify-content:center; }
+            .orcamento-busca .linha-qtd .btn-adicionar { flex:1; }
+            .modal-venda-content { padding:20px 16px; }
+            .form-col select { font-size:0.9rem; padding:10px 12px; }
+            .orcamento-botoes { flex-direction:column; }
+            .orcamento-botoes button { flex:1 0 100%; }
+        }
+        .icon { display:inline-block; width:1.2em; text-align:center; }
+        .nova-categoria-wrapper { display:none; margin-top:4px; }
+        .nova-categoria-wrapper.ativo { display:block; }
+
+        /* ===== ESTILOS ESPECÍFICOS PARA O MÓDULO DE ÓLEO ===== */
+        .status-pendente { color:#f87171; font-weight:bold; }
+        .status-retirado { color:#4ade80; font-weight:bold; text-decoration:line-through; opacity:0.7; }
+        .btn-pequeno { padding:5px 10px; font-size:12px; background:#1E90FF; color:#fff; border:none; border-radius:4px; cursor:pointer; }
+        .btn-pequeno:hover { background:#0066CC; }
+        .btn-danger { background:#d32f2f; }
+        .btn-danger:hover { background:#b71c1c; }
+        .btn-oleo { background:linear-gradient(135deg,#FFD700,#FF8C00); color:#0a0a0a; font-weight:700; border:none; padding:10px 20px; border-radius:40px; cursor:pointer; transition:0.2s; width:100%; }
+        .btn-oleo:hover { transform:scale(1.01); box-shadow:0 6px 20px rgba(255,215,0,0.35); }
+        .btn-oleo:active { transform:scale(0.98); }
+        .toggle-historico { cursor:pointer; color:#FFD700; font-weight:bold; }
+        .form-row { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:10px; }
+        .form-row input { flex:1; min-width:150px; padding:10px 14px; border-radius:40px; border:none; background:#2a2a2a; color:#ffffff; font-size:0.95rem; outline:none; transition:background 0.2s; }
+        .form-row input:focus { background:#333333; box-shadow:0 0 0 2px rgba(255,215,0,0.3); }
+        .form-row input::placeholder { color:#6a7a8a; }
+
+        /* ===== TABELAS DE ÓLEO CENTRALIZADAS ===== */
+        .oleo-tabela {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            table-layout: fixed; /* distribui as colunas igualmente */
+        }
+        .oleo-tabela th,
+        .oleo-tabela td {
+            text-align: center;        /* ← centralização principal */
+            padding: 10px 4px;
+            border-bottom: 1px solid #333;
+            font-size: 0.85rem;
+            word-break: break-word;
+        }
+        .oleo-tabela th {
+            background: #333;
+            color: #fff;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .oleo-tabela tr:hover {
+            background: #2a2a2a;
+        }
+
+        .btn-pequeno {
+            padding: 4px 10px;
+            font-size: 0.7rem;
+            border-radius: 20px;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-verde { background:#4ade80; color:#0a0a0a; }
+        .btn-verde:hover { background:#22c55e; }
+        .btn-vermelho { background:#f87171; color:#0a0a0a; }
+        .btn-vermelho:hover { background:#ef4444; }
+        .btn-azul { background:#1E90FF; color:#fff; }
+        .btn-azul:hover { background:#0066CC; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <!-- HEADER -->
+    <div class="header">
+        <h1>🏍️ Oficina <small>Estoque, Vendas, Orçamento & Óleo</small></h1>
+        <span class="badge-total" id="totalItens">0 itens</span>
+    </div>
+
+    <!-- PAINEL ESTOQUE -->
+    <div id="painel-estoque" class="painel ativo">
+        <div class="card">
+            <h3>➕ Adicionar item</h3>
+            <div class="form-col">
+                <input type="text" id="nomeItem" placeholder="Nome do produto" />
+                <select id="categoriaItem">
+                    <option value="">Selecione uma categoria</option>
+                    <option value="__nova__">➕ Adicionar nova categoria</option>
+                </select>
+                <div class="nova-categoria-wrapper" id="novaCategoriaWrapper">
+                    <input type="text" id="novaCategoriaInput" placeholder="Digite a nova categoria" />
+                </div>
+                <input type="text" id="fornecedorItem" placeholder="Fornecedor" />
+                <input type="number" id="precoCompra" placeholder="Preço de compra" step="0.01" min="0" />
+                <input type="number" id="precoVenda" placeholder="Preço de venda" step="0.01" min="0" />
+                <div class="porcentagem-lucro" id="porcentagemLucro">📈 Lucro: 0%</div>
+                <div class="linha-dupla">
+                    <div class="campo"><label>Quantidade</label>
+                        <div class="controle-qtd">
+                            <button class="btn-qtd" id="diminuirQtdAdd">−</button>
+                            <span class="qtd-valor" id="qtdItemDisplay">1</span>
+                            <button class="btn-qtd" id="aumentarQtdAdd">+</button>
+                            <input type="hidden" id="qtdItem" value="1" />
+                        </div>
+                    </div>
+                    <div class="campo"><label>Estoque mínimo</label>
+                        <div class="controle-qtd">
+                            <button class="btn-qtd" id="diminuirMinAdd">−</button>
+                            <span class="qtd-valor" id="minimoItemDisplay">0</span>
+                            <button class="btn-qtd" id="aumentarMinAdd">+</button>
+                            <input type="hidden" id="minimoItem" value="0" />
+                        </div>
+                    </div>
+                </div>
+                <button id="btnAdicionar">Adicionar ao estoque</button>
+            </div>
+        </div>
+        <div class="card">
+            <h3>📋 Itens em estoque <button class="btn-minimizar" id="btnMinimizarEstoque">▼</button></h3>
+            <div class="filtro-categoria">
+                <label for="filtroCategoria">Filtrar:</label>
+                <select id="filtroCategoria"><option value="todas">Todas as categorias</option></select>
+            </div>
+            <div class="lista-estoque minimizado" id="listaEstoque"></div>
+        </div>
+    </div>
+
+    <!-- PAINEL VENDAS -->
+    <div id="painel-vendas" class="painel">
+        <div class="card">
+            <h3>🛒 Registrar venda</h3>
+            <div class="venda-busca">
+                <div class="busca-wrapper">
+                    <input type="text" id="buscaProduto" placeholder="Digite o nome do produto" autocomplete="off" />
+                    <div class="sugestoes" id="sugestoesContainer"></div>
+                </div>
+                <div class="linha-qtd">
+                    <label for="qtdVenda">Quantidade</label>
+                    <button class="btn-qtd" id="diminuirQtd">−</button>
+                    <input type="number" id="qtdVenda" min="1" value="1" />
+                    <button class="btn-qtd" id="aumentarQtd">+</button>
+                </div>
+                <div class="botoes-venda">
+                    <button class="btn-adicionar" id="btnAdicionarCarrinho">Adicionar ao carrinho</button>
+                    <button class="btn-finalizar" id="btnFinalizarVenda">Finalizar venda</button>
+                </div>
+                <div class="carrinho" id="carrinhoContainer"><div class="carrinho-vazio">Carrinho vazio</div></div>
+            </div>
+        </div>
+        <div class="card">
+            <h3>💰 Resumo de Vendas</h3>
+            <div class="bloco-resumo">
+                <div class="item-resumo"><div class="label">Lucro Total</div><div class="valor verde" id="lucroTotal">R$ 0,00</div></div>
+                <div class="item-resumo"><div class="label">Total Vendas</div><div class="valor laranja" id="totalVendas">R$ 0,00</div></div>
+                <div class="item-resumo"><div class="label">Ticket Médio</div><div class="valor roxo" id="ticketMedio">R$ 0,00</div></div>
+                <div class="item-resumo"><div class="label">Vendas Hoje</div><div class="valor ciano" id="vendasHoje">R$ 0,00</div></div>
+                <div class="item-resumo"><div class="label">Total Hoje</div><div class="valor amarelo" id="totalHoje">R$ 0,00</div></div>
+                <div class="item-resumo"><div class="label">Itens Vendidos</div><div class="valor azul" id="totalItensVendidos">0</div></div>
+                <div class="item-resumo"><div class="label">Transações</div><div class="valor rosa" id="totalTransacoes">0</div></div>
+            </div>
+        </div>
+        <div class="card">
+            <h3>📜 Histórico de vendas <button class="btn-minimizar" id="btnMinimizarVendas">▼</button></h3>
+            <div class="filtro-data">
+                <label for="filtroData">Data:</label>
+                <input type="date" id="filtroData" />
+                <button class="btn-limpar-filtro" id="btnLimparFiltroData">Limpar</button>
+            </div>
+            <div class="total-dia" id="totalDia">Total do dia: R$ 0,00</div>
+            <div class="lista-vendas minimizado" id="listaVendas"></div>
+        </div>
+    </div>
+
+    <!-- PAINEL ORÇAMENTO -->
+    <div id="painel-orcamento" class="painel">
+        <div class="card">
+            <h3>🛠️ Orçamento</h3>
+            <div class="orcamento-busca">
+                <div class="busca-wrapper">
+                    <input type="text" id="buscaOrcamento" placeholder="Buscar peça no estoque" autocomplete="off" />
+                    <div class="sugestoes" id="sugestoesOrcamento"></div>
+                </div>
+                <div class="linha-qtd">
+                    <label for="qtdOrcamento">Quant.</label>
+                    <button class="btn-qtd" id="diminuirQtdOrc">−</button>
+                    <input type="number" id="qtdOrcamento" min="1" value="1" />
+                    <button class="btn-qtd" id="aumentarQtdOrc">+</button>
+                    <button class="btn-adicionar" id="btnAddItemOrc" style="flex:1;">Adicionar peça</button>
+                </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
+                <div style="display:flex; gap:8px;">
+                    <input type="text" id="servicoDesc" placeholder="Descrição do serviço" style="flex:2; padding:10px 14px; border-radius:40px; border:none; background:#2a2a2a; color:#ffffff; min-width:120px;" />
+                    <input type="number" id="servicoValor" placeholder="Valor R$" step="0.01" style="flex:1; padding:10px 14px; border-radius:40px; border:none; background:#2a2a2a; color:#ffffff; min-width:80px;" />
+                </div>
+                <button class="btn-adicionar" id="btnAddServico" style="width:100%; padding:10px; border-radius:40px; border:none; background:linear-gradient(135deg,#1E90FF,#0066CC); color:#fff; font-weight:700; cursor:pointer;">+ Adicionar Serviço</button>
+            </div>
+            <div id="listaOrcamento" style="margin-top:12px;"></div>
+            <!-- DADOS DO CLIENTE -->
+            <div style="margin-top:12px; display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div><label for="nomeClienteOrc">Cliente</label><input type="text" id="nomeClienteOrc" placeholder="Nome" style="width:100%; padding:8px 12px; border-radius:40px; border:none; background:#2a2a2a; color:#ffffff; font-size:0.85rem; outline:none;" /></div>
+                <div><label for="whatsClienteOrc">WhatsApp</label><input type="text" id="whatsClienteOrc" placeholder="(99) 99999-9999" style="width:100%; padding:8px 12px; border-radius:40px; border:none; background:#2a2a2a; color:#ffffff; font-size:0.85rem; outline:none;" /></div>
+                <div><label for="modeloMotoOrc">Modelo</label><input type="text" id="modeloMotoOrc" placeholder="Ex: CG 160" style="width:100%; padding:8px 12px; border-radius:40px; border:none; background:#2a2a2a; color:#ffffff; font-size:0.85rem; outline:none;" /></div>
+                <div><label for="anoMotoOrc">Ano</label><input type="text" id="anoMotoOrc" placeholder="2024" style="width:100%; padding:8px 12px; border-radius:40px; border:none; background:#2a2a2a; color:#ffffff; font-size:0.85rem; outline:none;" /></div>
+                <div><label for="placaMotoOrc">Placa</label><input type="text" id="placaMotoOrc" placeholder="ABC-1234" style="width:100%; padding:8px 12px; border-radius:40px; border:none; background:#2a2a2a; color:#ffffff; font-size:0.85rem; outline:none;" /></div>
+                <div><label for="kmMotoOrc">KM</label><input type="text" id="kmMotoOrc" placeholder="15.000" style="width:100%; padding:8px 12px; border-radius:40px; border:none; background:#2a2a2a; color:#ffffff; font-size:0.85rem; outline:none;" /></div>
+            </div>
+            <!-- CAMPOS EXTRAS -->
+            <div class="orcamento-campos-extras">
+                <div><label for="numeroOrc">Nº Orçamento</label><input type="text" id="numeroOrc" placeholder="Automático" readonly style="background:#1a1a1a; color:#FFD700; font-weight:700;" /></div>
+                <div><label for="validadeOrc">Validade</label><input type="text" id="validadeOrc" placeholder="Ex: 15 dias" /></div>
+                <div class="campo-full"><label for="obsOrc">Observações</label><textarea id="obsOrc" placeholder="Observações (opcional)"></textarea></div>
+            </div>
+            <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <span style="color:#8896a6;">Subtotal: R$ <span id="subtotalOrc">0,00</span></span>
+                <span style="color:#8896a6;">Desconto (%):</span>
+                <input type="number" id="descontoOrc" min="0" max="100" value="0" style="width:60px; padding:6px 8px; border-radius:40px; border:none; background:#2a2a2a; color:#ffffff; text-align:center;" />
+                <span style="color:#FFD700; font-weight:700; font-size:1.1rem;">Total: R$ <span id="totalOrc">0,00</span></span>
+            </div>
+            <!-- BOTÕES DO ORÇAMENTO -->
+            <div class="orcamento-botoes">
+                <button class="btn-whatsapp" id="btnEnviarOrcWhats">📱 WhatsApp</button>
+                <button class="btn-copiar" id="btnCopiarOrc">📋 Copiar</button>
+                <button class="btn-limpar-orc" id="btnLimparOrc">🗑️ Limpar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PAINEL FALTAS -->
+    <div id="painel-faltas" class="painel">
+        <div class="card">
+            <h3>📦 Produtos em Falta</h3>
+            <div class="falta-adicionar">
+                <input type="text" id="inputFalta" placeholder="Digite o nome do produto" autocomplete="off" />
+                <div class="linha-actions">
+                    <div class="controle-qtd">
+                        <button class="btn-qtd" id="diminuirQtdFalta">−</button>
+                        <span class="qtd-valor" id="qtdFaltaDisplay">1</span>
+                        <button class="btn-qtd" id="aumentarQtdFalta">+</button>
+                        <input type="hidden" id="qtdFalta" value="1" />
+                    </div>
+                    <button id="btnAdicionarFalta">Adicionar</button>
+                </div>
+            </div>
+            <div class="status-verificacao" id="statusVerificacao"></div>
+            <div class="selecionados-info" id="selecionadosInfo">Nenhum item selecionado</div>
+            <div class="faltas-lista" id="listaFaltas"></div>
+            <button class="btn-whatsapp" id="btnEnviarWhatsApp" style="width:100%; padding:10px; border-radius:40px; border:none; font-weight:700; font-size:0.95rem; cursor:pointer; margin-top:4px;">
+                📱 Enviar selecionados via WhatsApp
+            </button>
+        </div>
+    </div>
+
+    <!-- PAINEL ÓLEO -->
+    <div id="painel-oleo" class="painel">
+        <div class="card">
+            <h3>🛢️ Controle do Meio Óleo</h3>
+            <div class="form-row">
+                <input type="text" id="placaOleo" placeholder="Placa (ex: ABC-1D23)">
+                <input type="text" id="modeloOleo" placeholder="Modelo (ex: CG 160)">
+                <input type="date" id="dataEntradaOleo">
+            </div>
+            <button class="btn-oleo" onclick="adicionarOleo()">➕ Registrar Óleo Guardado</button>
+        </div>
+
+        <div class="card">
+            <h3>⏳ Óleos Pendentes (aguardando retirada)</h3>
+            <div id="listaPendentes">
+                <p style="color:#6a7a8a; text-align:center; padding:12px 0;">Nenhum óleo pendente no momento.</p>
+            </div>
+        </div>
+
+        <div class="card" id="historicoOleo">
+            <h3>
+                📜 Histórico de Retiradas
+                <button class="btn-minimizar" id="btnMinimizarHistoricoOleo">▼</button>
+            </h3>
+            <div id="listaHistorico" style="display:none;">
+                <p style="color:#6a7a8a; text-align:center; padding:12px 0;">Nenhum registro no histórico.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- RODAPÉ -->
+    <div class="rodape">
+        <div class="tabs">
+            <button class="ativo" data-tab="estoque">📦 Estoque</button>
+            <button data-tab="vendas">💰 Vendas</button>
+            <button data-tab="orcamento">📋 Orçamento</button>
+            <button data-tab="faltas">📦 Faltas</button>
+            <button data-tab="oleo">🛢️ Óleo</button>
+        </div>
+    </div>
+
+    <!-- MODAL PAGAMENTO -->
+    <div class="modal-pagamento" id="modalPagamento">
+        <div class="modal-overlay">
+            <div class="modal-content">
+                <h3>💰 Escolha a forma de pagamento</h3>
+                <div class="opcoes-pagamento">
+                    <button class="opcao-pagamento" data-metodo="credito">💳 Cartão de Crédito</button>
+                    <button class="opcao-pagamento" data-metodo="debito">💳 Débito</button>
+                    <button class="opcao-pagamento" data-metodo="dinheiro">💰 Dinheiro</button>
+                    <button class="opcao-pagamento" data-metodo="pix">📱 Pix</button>
+                </div>
+                <button class="btn-cancelar-pagamento" id="btnCancelarPagamento">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL VENDA FINALIZADA -->
+    <div class="modal-venda" id="modalVendaFinalizada">
+        <div class="modal-venda-content">
+            <h3>✅ Venda finalizada!</h3>
+            <div class="resumo-venda" id="resumoVendaModal"></div>
+            <div class="botoes-venda-modal">
+                <button class="btn-whatsapp-modal" id="btnModalEnviarWhats">📱 Enviar Cupom via WhatsApp</button>
+                <button class="btn-fechar-modal" id="btnModalFechar">Fechar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ============================================================
+    //  DADOS DA LOJA (personalize aqui)
+    // ============================================================
+    const LOJA_NOME = 'Bulldog Motos';
+    const LOJA_ENDERECO = 'Av conde Pereira Carneiro 420';
+    const LOJA_CONTATO = '(81) 98640-1787';
+
+    // ============================================================
+    //  MODELO DE DADOS PRINCIPAIS
+    // ============================================================
+    let estoque = [];
+    let vendas = [];
+    let carrinho = [];
+    let faltas = [];
+    let orcamentoItens = [];
+    let filtroCategoriaAtual = 'todas';
+    let filtroDataAtual = '';
+    let estoqueMinimizado = true;
+    let vendasMinimizado = true;
+    let editandoIndex = null;
+    let editandoIndexEstoque = null;
+    let ultimaVenda = null;
+
+    // ============================================================
+    //  DADOS DO MÓDULO DE ÓLEO
+    // ============================================================
+    let oleoDados = [];
+    let historicoMinimizado = true;
+
+    const STORAGE_ESTOQUE = 'oficina_estoque';
+    const STORAGE_VENDAS  = 'oficina_vendas';
+    const STORAGE_FALTAS  = 'oficina_faltas';
+    const STORAGE_ORC_NUM = 'oficina_orc_numero';
+    const STORAGE_OLEO    = 'oficina_oleo';
+
+    // ============================================================
+    //  CARREGAR DADOS
+    // ============================================================
+    function carregarDados() {
+        try {
+            const e = localStorage.getItem(STORAGE_ESTOQUE);
+            if (e) estoque = JSON.parse(e);
+            const v = localStorage.getItem(STORAGE_VENDAS);
+            if (v) vendas = JSON.parse(v);
+            const f = localStorage.getItem(STORAGE_FALTAS);
+            if (f) faltas = JSON.parse(f);
+            const o = localStorage.getItem(STORAGE_OLEO);
+            if (o) oleoDados = JSON.parse(o);
+        } catch (_) {}
+        if (estoque.length === 0) {
+            estoque = [
+                { id:1, nome:'Óleo 20W50', categoria:'Óleo', fornecedor:'Fornecedor A', quantidade:12, precoCompra:30.00, precoVenda:45.90, minimo:3 },
+                { id:2, nome:'Filtro de Óleo', categoria:'Filtro', fornecedor:'Fornecedor B', quantidade:8, precoCompra:15.00, precoVenda:22.50, minimo:2 },
+                { id:3, nome:'Pastilha de Freio', categoria:'Freio', fornecedor:'Fornecedor A', quantidade:5, precoCompra:25.00, precoVenda:38.00, minimo:2 },
+                { id:4, nome:'Corrente 520', categoria:'Corrente', fornecedor:'Fornecedor C', quantidade:3, precoCompra:60.00, precoVenda:89.90, minimo:1 },
+                { id:5, nome:'Óleo 10W40', categoria:'Óleo', fornecedor:'Fornecedor A', quantidade:6, precoCompra:28.00, precoVenda:42.00, minimo:2 }
+            ];
+            salvarEstoque();
+        }
+        if (vendas.length === 0) {
+            const hoje = new Date();
+            for (let i=0; i<10; i++) {
+                const d = new Date(hoje);
+                d.setDate(d.getDate() - i);
+                const item = estoque[Math.floor(Math.random() * estoque.length)];
+                if (item) {
+                    vendas.push({
+                        id: Date.now() + i,
+                        itemId: item.id,
+                        nome: item.nome,
+                        quantidade: Math.floor(Math.random() * 3) + 1,
+                        total: (Math.random() * 150 + 20).toFixed(2),
+                        data: d.toISOString().split('T')[0],
+                        pagamento: 'dinheiro'
+                    });
+                }
+            }
+            salvarVendas();
+        }
+        if (faltas.length === 0) {
+            faltas = [
+                { nome:'Óleo 20W50', status:'em-estoque', quantidade:3, selecionado:true },
+                { nome:'Filtro de Ar', status:'sem-estoque', quantidade:2, selecionado:true }
+            ];
+            salvarFaltas();
+        } else {
+            faltas.forEach(item => item.selecionado = true);
+            salvarFaltas();
+        }
+        if (oleoDados.length === 0) {
+            oleoDados = [
+                { placa: 'ABC-1234', modelo: 'CG 160', dataEntrada: '2026-08-01', dataRetirada: '', status: 'Pendente' },
+                { placa: 'XYZ-9876', modelo: 'XRE 300', dataEntrada: '2026-08-05', dataRetirada: '2026-08-06', status: 'Retirado' }
+            ];
+            salvarOleo();
+        }
+        atualizarFiltroCategorias();
+        atualizarSelectCategorias();
+        atualizarResumoVendas();
+        renderizarVendas();
+        renderizarFaltas();
+        renderizarEstoque();
+        renderizarOrcamento();
+        renderizarOleo();
+        gerarNumeroOrcamento();
+    }
+
+    function salvarEstoque() { localStorage.setItem(STORAGE_ESTOQUE, JSON.stringify(estoque)); }
+    function salvarVendas() { localStorage.setItem(STORAGE_VENDAS, JSON.stringify(vendas)); }
+    function salvarFaltas() { localStorage.setItem(STORAGE_FALTAS, JSON.stringify(faltas)); }
+    function salvarOleo() { localStorage.setItem(STORAGE_OLEO, JSON.stringify(oleoDados)); }
+
+    // ============================================================
+    //  NÚMERO DO ORÇAMENTO
+    // ============================================================
+    function gerarNumeroOrcamento() {
+        let num = localStorage.getItem(STORAGE_ORC_NUM) || '1';
+        const numFormatado = String(num).padStart(9, '0');
+        document.getElementById('numeroOrc').value = numFormatado;
+    }
+    function incrementarNumeroOrcamento() {
+        let num = parseInt(localStorage.getItem(STORAGE_ORC_NUM) || '1');
+        num++;
+        localStorage.setItem(STORAGE_ORC_NUM, String(num));
+        const numFormatado = String(num).padStart(9, '0');
+        document.getElementById('numeroOrc').value = numFormatado;
+        return numFormatado;
+    }
+
+    // ============================================================
+    //  CATEGORIAS
+    // ============================================================
+    function atualizarSelectCategorias() {
+        const select = document.getElementById('categoriaItem');
+        const categorias = [...new Set(estoque.map(i => i.categoria).filter(c => c && c.trim() !== ''))];
+        const valorAtual = select.value;
+        select.innerHTML = '<option value="">Selecione uma categoria</option>';
+        categorias.sort().forEach(cat => {
+            const opt = document.createElement('option');
+            opt.value = cat;
+            opt.textContent = cat;
+            select.appendChild(opt);
+        });
+        const optNova = document.createElement('option');
+        optNova.value = '__nova__';
+        optNova.textContent = '➕ Adicionar nova categoria';
+        select.appendChild(optNova);
+        if (valorAtual && valorAtual !== '__nova__' && categorias.includes(valorAtual)) select.value = valorAtual;
+        else select.value = '';
+        const wrapper = document.getElementById('novaCategoriaWrapper');
+        if (select.value === '__nova__') { wrapper.classList.add('ativo'); document.getElementById('novaCategoriaInput').focus(); }
+        else wrapper.classList.remove('ativo');
+    }
+
+    function atualizarFiltroCategorias() {
+        const select = document.getElementById('filtroCategoria');
+        if (!select) return;
+        const categorias = [...new Set(estoque.map(i => i.categoria).filter(c => c && c.trim() !== ''))];
+        const valorAtual = select.value;
+        select.innerHTML = '<option value="todas">Todas as categorias</option>';
+        categorias.sort().forEach(cat => {
+            const opt = document.createElement('option');
+            opt.value = cat;
+            opt.textContent = cat;
+            select.appendChild(opt);
+        });
+        if (valorAtual && categorias.includes(valorAtual)) select.value = valorAtual;
+        else select.value = 'todas';
+        filtroCategoriaAtual = select.value;
+    }
+
+    // ============================================================
+    //  RENDERIZAÇÃO PRINCIPAL
+    // ============================================================
+    function calcularPorcentagem(compra, venda) {
+        if (!compra || compra <= 0) return 0;
+        return ((venda - compra) / compra) * 100;
+    }
+
+    function renderizarEstoque() {
+        const container = document.getElementById('listaEstoque');
+        if (!container) return;
+        const filtro = filtroCategoriaAtual;
+        const itensFiltrados = filtro === 'todas' ? estoque : estoque.filter(item => item.categoria === filtro);
+        if (itensFiltrados.length === 0) {
+            container.innerHTML = '<div style="color:#6a7a8a; text-align:center; padding:30px 0;">Nenhum item nesta categoria</div>';
+        } else {
+            container.innerHTML = itensFiltrados.map((item, index) => {
+                const statusClass = (item.quantidade >= item.minimo) ? 'status-ok' : 'status-alerta';
+                const lucro = calcularPorcentagem(item.precoCompra, item.precoVenda);
+                const lucroClass = lucro >= 0 ? '' : 'negativo';
+                const isEditing = (editandoIndexEstoque === index);
+                const nomeHtml = isEditing
+                    ? `<input class="input-editar-estoque" type="text" value="${item.nome}" data-index="${index}" id="inputEditarEstoque_${index}" />`
+                    : `<span class="nome-texto-estoque" data-index="${index}">${item.nome}</span>`;
+                return `
+                    <div class="item-estoque ${statusClass}" data-id="${item.id}" data-index="${index}">
+                        <div class="info">
+                            <div class="nome">${nomeHtml}</div>
+                            <span class="categoria">${item.categoria || 'Sem categoria'}</span>
+                            <span class="fornecedor">🏷️ ${item.fornecedor || '—'}</span>
+                            <span class="preco">Compra R$ ${item.precoCompra ? item.precoCompra.toFixed(2) : '0,00'} • Venda R$ ${item.precoVenda ? item.precoVenda.toFixed(2) : '0,00'}</span>
+                            <span class="lucro ${lucroClass}">📈 Lucro: ${lucro.toFixed(1)}%</span>
+                            <span class="minimo">⚠️ Mínimo: ${item.minimo !== undefined ? item.minimo : 0}</span>
+                        </div>
+                        <span class="qtd">${item.quantidade}</span>
+                        <div class="acoes">
+                            <button class="diminuir" data-id="${item.id}" title="Diminuir 1">−</button>
+                            <button class="aumentar" data-id="${item.id}" title="Aumentar 1">+</button>
+                            <button class="excluir" data-id="${item.id}" title="Excluir">✕</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+        document.getElementById('totalItens').textContent = estoque.reduce((s, i) => s + i.quantidade, 0) + ' itens';
+        atualizarSelectCategorias();
+        atualizarFiltroCategorias();
+        atualizarResumoVendas();
+
+        container.querySelectorAll('.nome-texto-estoque').forEach(span => {
+            span.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const idx = parseInt(this.dataset.index);
+                if (editandoIndexEstoque !== null && editandoIndexEstoque !== idx) cancelarEdicaoEstoque();
+                editandoIndexEstoque = idx;
+                renderizarEstoque();
+                setTimeout(() => {
+                    const input = document.getElementById(`inputEditarEstoque_${idx}`);
+                    if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+                }, 50);
+            });
+        });
+        container.querySelectorAll('.input-editar-estoque').forEach(input => {
+            input.addEventListener('blur', function() { salvarEdicaoEstoque(this); });
+            input.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') { e.preventDefault(); salvarEdicaoEstoque(this); }
+                if (e.key === 'Escape') { editandoIndexEstoque = null; renderizarEstoque(); }
+            });
+        });
+    }
+
+    function salvarEdicaoEstoque(input) {
+        const idx = parseInt(input.dataset.index);
+        const novoNome = input.value.trim();
+        if (!novoNome) { alert('O nome não pode ficar vazio.'); renderizarEstoque(); return; }
+        if (estoque[idx]) {
+            const duplicado = estoque.some((item, i) => i !== idx && item.nome.toLowerCase() === novoNome.toLowerCase());
+            if (duplicado) { alert('Este nome já existe no estoque.'); renderizarEstoque(); return; }
+            estoque[idx].nome = novoNome;
+            salvarEstoque();
+        }
+        editandoIndexEstoque = null;
+        renderizarEstoque();
+        atualizarResumoVendas();
+    }
+    function cancelarEdicaoEstoque() { editandoIndexEstoque = null; renderizarEstoque(); }
+
+    function renderizarVendas() {
+        const container = document.getElementById('listaVendas');
+        if (!container) return;
+        let vendasFiltradas = vendas;
+        let totalDia = 0;
+        if (filtroDataAtual) {
+            vendasFiltradas = vendas.filter(v => v.data === filtroDataAtual);
+            totalDia = vendasFiltradas.reduce((acc, v) => acc + parseFloat(v.total), 0);
+        }
+        const totalDiaEl = document.getElementById('totalDia');
+        if (filtroDataAtual) {
+            totalDiaEl.textContent = `Total do dia: R$ ${totalDia.toFixed(2)}`;
+            totalDiaEl.classList.add('visivel');
+        } else {
+            totalDiaEl.classList.remove('visivel');
+        }
+        if (vendasFiltradas.length === 0) {
+            container.innerHTML = '<div style="color:#6a7a8a; text-align:center; padding:30px 0;">Nenhuma venda encontrada</div>';
+        } else {
+            const sorted = [...vendasFiltradas].sort((a, b) => (a.data < b.data ? 1 : -1));
+            container.innerHTML = sorted.map(v => `
+                <div class="venda-item" data-id="${v.id}">
+                    <div class="info-venda">
+                        <span>${v.nome}</span>
+                        <span>×${v.quantidade}</span>
+                        <span class="data">${v.data || '--'}</span>
+                    </div>
+                    <span class="total">R$ ${parseFloat(v.total).toFixed(2)}</span>
+                    <button class="btn-excluir-venda" data-id="${v.id}" title="Excluir venda">✕</button>
+                </div>
+            `).join('');
+        }
+        atualizarResumoVendas();
+    }
+
+    // ============================================================
+    //  FALTAS
+    // ============================================================
+    function renderizarFaltas() {
+        const container = document.getElementById('listaFaltas');
+        if (!container) return;
+        if (faltas.length === 0) {
+            container.innerHTML = '<div style="color:#6a7a8a; text-align:center; padding:12px 0;">Nenhum produto em falta</div>';
+            document.getElementById('selecionadosInfo').textContent = 'Nenhum item selecionado';
+            document.getElementById('btnEnviarWhatsApp').disabled = true;
+            return;
+        }
+        const selecionados = faltas.filter(item => item.selecionado !== false).length;
+        document.getElementById('selecionadosInfo').textContent = `${selecionados} de ${faltas.length} itens selecionados`;
+        document.getElementById('btnEnviarWhatsApp').disabled = (selecionados === 0);
+
+        container.innerHTML = faltas.map((item, index) => {
+            const statusText = item.status === 'em-estoque' ? '✅ Em estoque' : '❌ Não cadastrado';
+            const statusClass = item.status === 'em-estoque' ? 'em-estoque' : 'sem-estoque';
+            const qtd = item.quantidade || 1;
+            const checked = item.selecionado !== false ? 'checked' : '';
+            const isEditing = (editandoIndex === index);
+            const nomeHtml = isEditing
+                ? `<input class="input-editar" type="text" value="${item.nome}" data-index="${index}" id="inputEditar_${index}" />`
+                : `<span class="nome-falta-texto" data-index="${index}">${item.nome}</span>`;
+            return `
+                <div class="item-falta" data-index="${index}">
+                    <input type="checkbox" class="checkbox-falta" data-index="${index}" ${checked} />
+                    <div class="info-falta">
+                        <div class="nome-falta">${nomeHtml}</div>
+                        <span class="status-falta ${statusClass}">${statusText}</span>
+                    </div>
+                    <div class="acoes-falta">
+                        <div class="controle-qtd">
+                            <button class="btn-qtd btn-diminuir-falta" data-index="${index}">−</button>
+                            <span class="qtd-valor falta-qtd-valor" data-index="${index}">${qtd}</span>
+                            <button class="btn-qtd btn-aumentar-falta" data-index="${index}">+</button>
+                        </div>
+                        <button class="remover-falta" data-index="${index}" title="Remover">✕</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        container.querySelectorAll('.checkbox-falta').forEach(chk => {
+            chk.addEventListener('change', function() {
+                const idx = parseInt(this.dataset.index);
+                if (!faltas[idx]) return;
+                faltas[idx].selecionado = this.checked;
+                salvarFaltas();
+                renderizarFaltas();
+            });
+        });
+        container.querySelectorAll('.btn-aumentar-falta').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const idx = parseInt(this.dataset.index);
+                if (!faltas[idx]) return;
+                faltas[idx].quantidade = (faltas[idx].quantidade || 1) + 1;
+                salvarFaltas();
+                renderizarFaltas();
+            });
+        });
+        container.querySelectorAll('.btn-diminuir-falta').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const idx = parseInt(this.dataset.index);
+                if (!faltas[idx]) return;
+                const atual = faltas[idx].quantidade || 1;
+                if (atual > 1) {
+                    faltas[idx].quantidade = atual - 1;
+                    salvarFaltas();
+                    renderizarFaltas();
+                }
+            });
+        });
+        container.querySelectorAll('.remover-falta').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const idx = parseInt(this.dataset.index);
+                faltas.splice(idx, 1);
+                if (editandoIndex === idx) editandoIndex = null;
+                salvarFaltas();
+                renderizarFaltas();
+            });
+        });
+        container.querySelectorAll('.nome-falta-texto').forEach(span => {
+            span.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const idx = parseInt(this.dataset.index);
+                if (editandoIndex !== null && editandoIndex !== idx) cancelarEdicaoFalta();
+                editandoIndex = idx;
+                renderizarFaltas();
+                setTimeout(() => {
+                    const input = document.getElementById(`inputEditar_${idx}`);
+                    if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+                }, 50);
+            });
+        });
+        container.querySelectorAll('.input-editar').forEach(input => {
+            input.addEventListener('blur', function() { salvarEdicaoFalta(this); });
+            input.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') { e.preventDefault(); salvarEdicaoFalta(this); }
+                if (e.key === 'Escape') { editandoIndex = null; renderizarFaltas(); }
+            });
+        });
+    }
+
+    function salvarEdicaoFalta(input) {
+        const idx = parseInt(input.dataset.index);
+        const novoNome = input.value.trim();
+        if (!novoNome) { alert('O nome não pode ficar vazio.'); renderizarFaltas(); return; }
+        if (faltas[idx]) {
+            const duplicado = faltas.some((item, i) => i !== idx && item.nome.toLowerCase() === novoNome.toLowerCase());
+            if (duplicado) { alert('Este nome já existe na lista de faltas.'); renderizarFaltas(); return; }
+            faltas[idx].nome = novoNome;
+            const produto = verificarProduto(novoNome);
+            faltas[idx].status = produto ? 'em-estoque' : 'sem-estoque';
+            salvarFaltas();
+        }
+        editandoIndex = null;
+        renderizarFaltas();
+    }
+    function cancelarEdicaoFalta() { editandoIndex = null; renderizarFaltas(); }
+
+    function verificarProduto(nome) {
+        if (!nome || nome.trim() === '') return null;
+        const termo = nome.trim().toLowerCase();
+        const encontrado = estoque.find(item => item.nome.trim().toLowerCase() === termo);
+        return encontrado || null;
+    }
+
+    function adicionarFalta() {
+        const input = document.getElementById('inputFalta');
+        const nome = input.value.trim();
+        const qtd = parseInt(document.getElementById('qtdFalta').value) || 1;
+        if (!nome) { alert('Digite o nome do produto.'); return; }
+        if (faltas.some(item => item.nome.toLowerCase() === nome.toLowerCase())) {
+            alert('Este produto já está na lista de faltas.');
+            input.value = '';
+            return;
+        }
+        const produto = verificarProduto(nome);
+        const status = produto ? 'em-estoque' : 'sem-estoque';
+        faltas.push({ nome, status, quantidade: qtd, selecionado: true });
+        salvarFaltas();
+        renderizarFaltas();
+        input.value = '';
+        document.getElementById('qtdFalta').value = '1';
+        document.getElementById('qtdFaltaDisplay').textContent = '1';
+        document.getElementById('statusVerificacao').innerHTML = '';
+    }
+
+    function verificarStatusFalta() {
+        const input = document.getElementById('inputFalta');
+        const nome = input.value.trim();
+        const statusDiv = document.getElementById('statusVerificacao');
+        if (!nome) { statusDiv.innerHTML = ''; return; }
+        const produto = verificarProduto(nome);
+        if (produto) {
+            statusDiv.innerHTML = `<span class="encontrado">✅ "${produto.nome}" está cadastrado no estoque</span>`;
+        } else {
+            statusDiv.innerHTML = `<span class="nao-encontrado">❌ "${nome}" não está cadastrado no estoque</span>`;
+        }
+    }
+
+    function enviarWhatsAppFaltas() {
+        const selecionados = faltas.filter(item => item.selecionado !== false);
+        if (selecionados.length === 0) {
+            alert('Nenhum item selecionado.');
+            return;
+        }
+        let mensagem = '';
+        selecionados.forEach((item) => {
+            const qtd = item.quantidade || 1;
+            const qtdFormatada = qtd.toString().padStart(2, '0');
+            mensagem += `${qtdFormatada} - ${item.nome}\n`;
+        });
+        const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(mensagem)}`;
+        window.open(url, '_blank');
+    }
+
+    // ============================================================
+    //  CARRINHO
+    // ============================================================
+    function renderizarCarrinho() {
+        const container = document.getElementById('carrinhoContainer');
+        if (!container) return;
+        if (carrinho.length === 0) {
+            container.innerHTML = '<div class="carrinho-vazio">Carrinho vazio</div>';
+            return;
+        }
+        let html = '';
+        carrinho.forEach((item, index) => {
+            html += `
+                <div class="item-carrinho" data-index="${index}">
+                    <div class="info-carrinho">
+                        <span class="nome">${item.nome}</span>
+                        <span class="qtd">×${item.quantidade}</span>
+                        <span>R$ ${(item.precoVenda * item.quantidade).toFixed(2)}</span>
+                    </div>
+                    <button class="remover-carrinho" data-index="${index}">✕</button>
+                </div>
+            `;
+        });
+        container.innerHTML = html;
+        container.querySelectorAll('.remover-carrinho').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const idx = parseInt(this.dataset.index);
+                carrinho.splice(idx, 1);
+                renderizarCarrinho();
+            });
+        });
+    }
+
+    // ============================================================
+    //  RESUMO DE VENDAS
+    // ============================================================
+    function atualizarResumoVendas() {
+        const hoje = new Date().toISOString().split('T')[0];
+        const vendasHoje = vendas.filter(v => v.data === hoje);
+        const totalHoje = vendasHoje.reduce((acc, v) => acc + parseFloat(v.total), 0);
+        document.getElementById('vendasHoje').textContent = `R$ ${totalHoje.toFixed(2)}`;
+        document.getElementById('totalHoje').textContent = `R$ ${totalHoje.toFixed(2)}`;
+        const totalItens = vendas.reduce((acc, v) => acc + v.quantidade, 0);
+        document.getElementById('totalItensVendidos').textContent = totalItens;
+        document.getElementById('totalTransacoes').textContent = vendas.length;
+        let lucroTotal = 0, totalVendas = 0;
+        vendas.forEach(v => {
+            totalVendas += parseFloat(v.total);
+            const item = estoque.find(i => i.id === v.itemId);
+            if (item) {
+                const lucroUnitario = item.precoVenda - item.precoCompra;
+                lucroTotal += lucroUnitario * v.quantidade;
+            }
+        });
+        document.getElementById('lucroTotal').textContent = `R$ ${lucroTotal.toFixed(2)}`;
+        document.getElementById('totalVendas').textContent = `R$ ${totalVendas.toFixed(2)}`;
+        const ticketMedio = vendas.length > 0 ? totalVendas / vendas.length : 0;
+        document.getElementById('ticketMedio').textContent = `R$ ${ticketMedio.toFixed(2)}`;
+    }
+
+    function excluirVenda(id) {
+        if (!confirm('Tem certeza que deseja excluir esta venda?')) return;
+        const venda = vendas.find(v => v.id === id);
+        if (!venda) return;
+        vendas = vendas.filter(v => v.id !== id);
+        salvarVendas();
+        renderizarVendas();
+        atualizarResumoVendas();
+        if (ultimaVenda && ultimaVenda.id === id) ultimaVenda = null;
+    }
+
+    // ============================================================
+    //  ORÇAMENTO
+    // ============================================================
+    function renderizarOrcamento() {
+        const container = document.getElementById('listaOrcamento');
+        if (!container) return;
+        if (orcamentoItens.length === 0) {
+            container.innerHTML = '<div class="orc-vazio">Nenhum item no orçamento</div>';
+        } else {
+            let html = '';
+            orcamentoItens.forEach((item, index) => {
+                const subtotal = item.quantidade * item.valorUnitario;
+                const tipo = item.tipo === 'servico' ? '🛠️' : '🔧';
+                html += `
+                    <div class="item-orcamento" data-index="${index}">
+                        <div class="info-orc">
+                            <span class="nome">${tipo} ${item.nome}</span>
+                            <span class="detalhe">${item.quantidade} × R$ ${item.valorUnitario.toFixed(2)}</span>
+                            <span class="subtotal">R$ ${subtotal.toFixed(2)}</span>
+                        </div>
+                        <button class="remover-orc" data-index="${index}">✕</button>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+        calcularTotalOrcamento();
+        container.querySelectorAll('.remover-orc').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const idx = parseInt(this.dataset.index);
+                orcamentoItens.splice(idx, 1);
+                renderizarOrcamento();
+            });
+        });
+    }
+
+    function calcularTotalOrcamento() {
+        let subtotal = 0;
+        orcamentoItens.forEach(item => {
+            subtotal += item.quantidade * item.valorUnitario;
+        });
+        const desconto = parseFloat(document.getElementById('descontoOrc').value) || 0;
+        const total = subtotal * (1 - desconto / 100);
+        document.getElementById('subtotalOrc').textContent = subtotal.toFixed(2);
+        document.getElementById('totalOrc').textContent = total.toFixed(2);
+        return { subtotal, total, desconto };
+    }
+
+    function adicionarItemOrcamento(itemEstoque, quantidade) {
+        if (!itemEstoque) return;
+        orcamentoItens.push({
+            tipo: 'peca',
+            nome: itemEstoque.nome,
+            quantidade: quantidade,
+            valorUnitario: itemEstoque.precoVenda
+        });
+        renderizarOrcamento();
+    }
+
+    function adicionarServicoOrcamento(descricao, valor) {
+        if (!descricao || valor <= 0) return;
+        orcamentoItens.push({
+            tipo: 'servico',
+            nome: descricao,
+            quantidade: 1,
+            valorUnitario: valor
+        });
+        renderizarOrcamento();
+    }
+
+    function gerarTextoOrcamento() {
+        if (orcamentoItens.length === 0) return null;
+        const numeroOrc = incrementarNumeroOrcamento();
+        const nomeCliente = document.getElementById('nomeClienteOrc').value.trim();
+        const whats = document.getElementById('whatsClienteOrc').value.trim();
+        const modelo = document.getElementById('modeloMotoOrc').value.trim();
+        const ano = document.getElementById('anoMotoOrc').value.trim();
+        const placa = document.getElementById('placaMotoOrc').value.trim();
+        const km = document.getElementById('kmMotoOrc').value.trim();
+        const observacao = document.getElementById('obsOrc').value.trim();
+        const validade = document.getElementById('validadeOrc').value.trim();
+        const dataCriacao = new Date().toLocaleDateString('pt-BR');
+        const horaCriacao = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+        let msg = '';
+        msg += `${LOJA_NOME}\n`;
+        msg += `${LOJA_ENDERECO}\n`;
+        msg += `Contato: ${LOJA_CONTATO}\n`;
+        msg += `Orçamento N° ${numeroOrc}\n\n`;
+
+        let clienteInfo = '';
+        if (nomeCliente) clienteInfo += `Cliente: ${nomeCliente} | `;
+        if (whats) clienteInfo += `Whats: ${whats} | `;
+        let veiculoInfo = '';
+        if (modelo) veiculoInfo += `${modelo} `;
+        if (ano) veiculoInfo += `${ano} `;
+        if (placa) veiculoInfo += `Placa: ${placa} `;
+        if (km) veiculoInfo += `KM: ${km}`;
+        if (veiculoInfo.trim()) clienteInfo += `Veículo: ${veiculoInfo.trim()}`;
+        if (clienteInfo) msg += clienteInfo + '\n\n';
+
+        let subtotal = 0;
+        orcamentoItens.forEach(item => {
+            const subtotalItem = item.quantidade * item.valorUnitario;
+            subtotal += subtotalItem;
+            const valorUnit = item.valorUnitario.toFixed(2);
+            msg += `${item.quantidade}x ${item.nome} - R$ ${valorUnit}\n`;
+        });
+
+        const descontoPercent = parseFloat(document.getElementById('descontoOrc').value) || 0;
+        const descontoValor = subtotal * (descontoPercent / 100);
+        const total = subtotal - descontoValor;
+
+        if (descontoPercent > 0) {
+            msg += `\nDesconto (${descontoPercent}%): -R$ ${descontoValor.toFixed(2)}`;
+        }
+        msg += `\nTOTAL: R$ ${total.toFixed(2)}`;
+
+        if (observacao) msg += `\nObs: ${observacao}`;
+        if (validade) msg += `\nVálido até: ${validade}`;
+        msg += `\n\n${dataCriacao} ${horaCriacao}`;
+        return msg;
+    }
+
+    function enviarOrcamentoWhatsApp() {
+        const texto = gerarTextoOrcamento();
+        if (!texto) { alert('Orçamento vazio.'); return; }
+        const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(texto)}`;
+        window.open(url, '_blank');
+    }
+
+    function copiarOrcamentoTexto() {
+        const texto = gerarTextoOrcamento();
+        if (!texto) { alert('Orçamento vazio.'); return; }
+        navigator.clipboard.writeText(texto).then(() => {
+            const btn = document.getElementById('btnCopiarOrc');
+            const original = btn.textContent;
+            btn.textContent = '✅ Copiado!';
+            btn.style.background = 'linear-gradient(135deg,#22c55e,#16a34a)';
+            setTimeout(() => {
+                btn.textContent = original;
+                btn.style.background = 'linear-gradient(135deg,#1E90FF,#0066CC)';
+            }, 2000);
+        }).catch(() => {
+            alert('Não foi possível copiar. Selecione o texto manualmente.');
+        });
+    }
+
+    function limparOrcamento() {
+        if (orcamentoItens.length === 0) {
+            document.getElementById('nomeClienteOrc').value = '';
+            document.getElementById('whatsClienteOrc').value = '';
+            document.getElementById('modeloMotoOrc').value = '';
+            document.getElementById('anoMotoOrc').value = '';
+            document.getElementById('placaMotoOrc').value = '';
+            document.getElementById('kmMotoOrc').value = '';
+            document.getElementById('obsOrc').value = '';
+            document.getElementById('validadeOrc').value = '';
+            document.getElementById('descontoOrc').value = '0';
+            return;
+        }
+        if (confirm('Limpar todo o orçamento?')) {
+            orcamentoItens = [];
+            document.getElementById('nomeClienteOrc').value = '';
+            document.getElementById('whatsClienteOrc').value = '';
+            document.getElementById('modeloMotoOrc').value = '';
+            document.getElementById('anoMotoOrc').value = '';
+            document.getElementById('placaMotoOrc').value = '';
+            document.getElementById('kmMotoOrc').value = '';
+            document.getElementById('obsOrc').value = '';
+            document.getElementById('validadeOrc').value = '';
+            document.getElementById('descontoOrc').value = '0';
+            renderizarOrcamento();
+        }
+    }
+
+    // ============================================================
+    //  CUPOM DE VENDAS (MULTIPLOS ITENS)
+    // ============================================================
+    function gerarTextoVendaMulti(vendasList) {
+        if (!vendasList || vendasList.length === 0) return null;
+        const primeira = vendasList[0];
+        const data = new Date(primeira.data).toLocaleDateString('pt-BR');
+        const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        const pagamento = primeira.pagamento || '—';
+
+        let totalGeral = 0;
+        let itensTexto = '';
+        vendasList.forEach(v => {
+            const totalItem = parseFloat(v.total).toFixed(2);
+            totalGeral += parseFloat(v.total);
+            itensTexto += `${v.quantidade}x ${v.nome} - R$ ${totalItem}\n`;
+        });
+        const totalGeralStr = totalGeral.toFixed(2);
+
+        let msg = '';
+        msg += `${LOJA_NOME}\n`;
+        msg += `${LOJA_ENDERECO}\n`;
+        msg += `Contato: ${LOJA_CONTATO}\n\n`;
+        msg += `Data: ${data} ${hora}\n`;
+        msg += `Pagamento: ${pagamento.charAt(0).toUpperCase() + pagamento.slice(1)}\n\n`;
+        msg += itensTexto;
+        msg += `\nTOTAL: R$ ${totalGeralStr}\n\n`;
+        msg += `Obrigado!`;
+        return msg;
+    }
+
+    function mostrarModalVendaFinalizadaMulti(vendasList) {
+        if (!vendasList || vendasList.length === 0) return;
+        ultimaVenda = vendasList[0];
+        const resumoDiv = document.getElementById('resumoVendaModal');
+        const primeira = vendasList[0];
+        const data = new Date(primeira.data).toLocaleDateString('pt-BR');
+        const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        let totalGeral = 0;
+        let itensHtml = '';
+        vendasList.forEach(v => {
+            const totalItem = parseFloat(v.total).toFixed(2);
+            totalGeral += parseFloat(v.total);
+            itensHtml += `<div class="linha"><span>${v.quantidade}x ${v.nome}</span><span>R$ ${totalItem}</span></div>`;
+        });
+        const totalGeralStr = totalGeral.toFixed(2);
+
+        resumoDiv.innerHTML = `
+            <div class="linha"><span>Data</span><span>${data} ${hora}</span></div>
+            <div class="linha"><span>Pagamento</span><span>${primeira.pagamento.charAt(0).toUpperCase() + primeira.pagamento.slice(1)}</span></div>
+            ${itensHtml}
+            <div class="linha total"><span>TOTAL</span><span>R$ ${totalGeralStr}</span></div>
+        `;
+        document.getElementById('btnModalEnviarWhats').onclick = function() {
+            const texto = gerarTextoVendaMulti(vendasList);
+            if (!texto) return;
+            const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(texto)}`;
+            window.open(url, '_blank');
+        };
+        document.getElementById('btnModalFechar').onclick = function() {
+            document.getElementById('modalVendaFinalizada').classList.remove('aberto');
+        };
+        document.getElementById('modalVendaFinalizada').classList.add('aberto');
+    }
+
+    // ============================================================
+    //  FUNÇÕES DE VENDA
+    // ============================================================
+    function buscarItemPorNome(nome) {
+        if (!nome) return null;
+        const termo = nome.trim().toLowerCase();
+        let encontrado = estoque.find(item => item.nome.trim().toLowerCase() === termo);
+        if (encontrado) return encontrado;
+        const possiveis = estoque.filter(item => item.nome.trim().toLowerCase().includes(termo));
+        if (possiveis.length > 0) return possiveis[0];
+        return null;
+    }
+
+    const inputBusca = document.getElementById('buscaProduto');
+    const sugestoesContainer = document.getElementById('sugestoesContainer');
+    function filtrarSugestoes(termo, container, inputField) {
+        if (!termo || termo.length === 0) { container.style.display = 'none'; return; }
+        const termoLower = termo.trim().toLowerCase();
+        let sugestoes = estoque.filter(item => item.nome.trim().toLowerCase().startsWith(termoLower));
+        if (sugestoes.length === 0) { container.style.display = 'none'; return; }
+        sugestoes.sort((a, b) => a.nome.localeCompare(b.nome));
+        container.innerHTML = sugestoes.map(item => `
+            <div class="sugestao-item" data-id="${item.id}">
+                ${item.nome}
+                <span class="detalhe">estoque: ${item.quantidade}</span>
+            </div>
+        `).join('');
+        container.style.display = 'block';
+        container.querySelectorAll('.sugestao-item').forEach(el => {
+            el.addEventListener('click', function() {
+                const id = parseInt(this.dataset.id);
+                const produto = estoque.find(p => p.id === id);
+                if (produto) {
+                    inputField.value = produto.nome;
+                    container.style.display = 'none';
+                }
+            });
+        });
+    }
+
+    const inputOrcamento = document.getElementById('buscaOrcamento');
+    const sugestoesOrc = document.getElementById('sugestoesOrcamento');
+    inputOrcamento.addEventListener('input', function() { filtrarSugestoes(this.value, sugestoesOrc, this); });
+    inputOrcamento.addEventListener('focus', function() { if (this.value.length > 0) filtrarSugestoes(this.value, sugestoesOrc, this); });
+    inputOrcamento.addEventListener('blur', function() { setTimeout(() => { sugestoesOrc.style.display = 'none'; }, 200); });
+
+    inputBusca.addEventListener('input', function() { filtrarSugestoes(this.value, sugestoesContainer, this); });
+    inputBusca.addEventListener('focus', function() { if (this.value.length > 0) filtrarSugestoes(this.value, sugestoesContainer, this); });
+    inputBusca.addEventListener('blur', function() { setTimeout(() => { sugestoesContainer.style.display = 'none'; }, 200); });
+
+    function adicionarAoCarrinho() {
+        const nomeDigitado = inputBusca.value.trim();
+        const qtdInput = document.getElementById('qtdVenda');
+        const qtd = parseInt(qtdInput.value) || 1;
+        if (!nomeDigitado) { alert('Digite o nome do produto.'); return; }
+        if (qtd < 1) { alert('Quantidade deve ser maior que zero.'); return; }
+        const item = buscarItemPorNome(nomeDigitado);
+        if (!item) { alert('Produto não encontrado no estoque.'); return; }
+        const existente = carrinho.find(c => c.itemId === item.id);
+        if (existente) existente.quantidade += qtd;
+        else carrinho.push({ itemId: item.id, nome: item.nome, quantidade: qtd, precoVenda: item.precoVenda });
+        renderizarCarrinho();
+        inputBusca.value = '';
+        qtdInput.value = '1';
+        sugestoesContainer.style.display = 'none';
+    }
+
+    function finalizarVenda() {
+        if (carrinho.length === 0) { alert('Carrinho vazio.'); return; }
+        for (const cItem of carrinho) {
+            const itemEstoque = estoque.find(i => i.id === cItem.itemId);
+            if (!itemEstoque) { alert(`Item "${cItem.nome}" não encontrado.`); return; }
+            if (itemEstoque.quantidade < cItem.quantidade) {
+                alert(`Estoque insuficiente para "${cItem.nome}". Disponível: ${itemEstoque.quantidade}`);
+                return;
+            }
+        }
+        document.getElementById('modalPagamento').classList.add('aberto');
+    }
+
+    function processarFinalizacao(metodo) {
+        document.getElementById('modalPagamento').classList.remove('aberto');
+        const dataAtual = new Date().toISOString().split('T')[0];
+        const vendasRegistradas = [];
+        for (const cItem of carrinho) {
+            const itemEstoque = estoque.find(i => i.id === cItem.itemId);
+            const total = itemEstoque.precoVenda * cItem.quantidade;
+            const venda = {
+                id: Date.now() + Math.random(),
+                itemId: cItem.itemId,
+                nome: cItem.nome,
+                quantidade: cItem.quantidade,
+                total: total,
+                data: dataAtual,
+                pagamento: metodo
+            };
+            vendasRegistradas.push(venda);
+            itemEstoque.quantidade -= cItem.quantidade;
+        }
+        salvarEstoque();
+        vendas.push(...vendasRegistradas);
+        salvarVendas();
+        carrinho = [];
+        renderizarCarrinho();
+        renderizarEstoque();
+        renderizarVendas();
+        atualizarResumoVendas();
+        mostrarModalVendaFinalizadaMulti(vendasRegistradas);
+    }
+
+    // ============================================================
+    //  FUNÇÕES DO MÓDULO DE ÓLEO
+    // ============================================================
+    function adicionarOleo() {
+        const placa = document.getElementById('placaOleo').value.trim().toUpperCase();
+        const modelo = document.getElementById('modeloOleo').value.trim();
+        let dataEntrada = document.getElementById('dataEntradaOleo').value;
+
+        if (!dataEntrada) {
+            const hoje = new Date();
+            const ano = hoje.getFullYear();
+            const mes = String(hoje.getMonth() + 1).padStart(2, '0');
+            const dia = String(hoje.getDate()).padStart(2, '0');
+            dataEntrada = `${ano}-${mes}-${dia}`;
+        }
+
+        if (!placa || !modelo) {
+            alert('Preencha pelo menos a Placa e o Modelo!');
+            return;
+        }
+
+        const jaExiste = oleoDados.some(item => item.placa === placa && item.status === 'Pendente');
+        if (jaExiste) {
+            alert('Já existe um óleo pendente para essa placa! Finalize o anterior primeiro.');
+            return;
+        }
+
+        oleoDados.push({
+            placa: placa,
+            modelo: modelo,
+            dataEntrada: dataEntrada,
+            dataRetirada: '',
+            status: 'Pendente'
+        });
+
+        salvarOleo();
+        document.getElementById('placaOleo').value = '';
+        document.getElementById('modeloOleo').value = '';
+        document.getElementById('dataEntradaOleo').value = '';
+        document.getElementById('placaOleo').focus();
+        renderizarOleo();
+    }
+
+    function retirarOleo(index) {
+        const hoje = new Date();
+        const dataFinal = hoje.toLocaleDateString('pt-BR');
+
+        oleoDados[index].dataRetirada = dataFinal;
+        oleoDados[index].status = 'Retirado';
+        salvarOleo();
+        renderizarOleo();
+
+        // Se o histórico estiver minimizado, expandir
+        if (historicoMinimizado) {
+            const divHistorico = document.getElementById('listaHistorico');
+            divHistorico.style.display = 'block';
+            document.getElementById('btnMinimizarHistoricoOleo').textContent = '▲';
+            historicoMinimizado = false;
+        }
+    }
+
+    function excluirRegistroOleo(index) {
+        if (confirm('Tem certeza que quer excluir este registro permanentemente?')) {
+            oleoDados.splice(index, 1);
+            salvarOleo();
+            renderizarOleo();
+        }
+    }
+
+    function renderizarOleo() {
+        const pendentes = oleoDados.filter(item => item.status === 'Pendente');
+        const historico = oleoDados.filter(item => item.status === 'Retirado');
+
+        const divPendentes = document.getElementById('listaPendentes');
+        if (pendentes.length === 0) {
+            divPendentes.innerHTML = '<p style="color:#6a7a8a; text-align:center; padding:12px 0;">Nenhum óleo pendente no momento.</p>';
+        } else {
+            let html = `<table class="oleo-tabela">
+                <tr><th>Placa</th><th>Modelo</th><th>Deixou em</th><th>Ação</th></tr>`;
+            pendentes.forEach((item, index) => {
+                const originalIndex = oleoDados.indexOf(item);
+                html += `<tr>
+                    <td><strong style="color:#FFD700;">${item.placa}</strong></td>
+                    <td>${item.modelo}</td>
+                    <td>${item.dataEntrada}</td>
+                    <td>
+                        <button class="btn-pequeno btn-verde" onclick="retirarOleo(${originalIndex})">✅ Retirou</button>
+                        <button class="btn-pequeno btn-vermelho" onclick="excluirRegistroOleo(${originalIndex})">🗑️</button>
+                    </td>
+                </tr>`;
+            });
+            html += `</table>`;
+            divPendentes.innerHTML = html;
+        }
+
+        const divHistorico = document.getElementById('listaHistorico');
+        if (historico.length === 0) {
+            divHistorico.innerHTML = '<p style="color:#6a7a8a; text-align:center; padding:12px 0;">Nenhum registro no histórico.</p>';
+        } else {
+            let html = `<table class="oleo-tabela">
+                <tr><th>Placa</th><th>Modelo</th><th>Deixou</th><th>Retirou</th><th>Ação</th></tr>`;
+            historico.forEach((item, index) => {
+                const originalIndex = oleoDados.indexOf(item);
+                html += `<tr>
+                    <td>${item.placa}</td>
+                    <td>${item.modelo}</td>
+                    <td>${item.dataEntrada}</td>
+                    <td>${item.dataRetirada}</td>
+                    <td><button class="btn-pequeno btn-vermelho" onclick="excluirRegistroOleo(${originalIndex})">🗑️</button></td>
+                </tr>`;
+            });
+            html += `</table>`;
+            divHistorico.innerHTML = html;
+        }
+
+        // Atualizar estado do botão minimizar
+        const btn = document.getElementById('btnMinimizarHistoricoOleo');
+        if (historicoMinimizado) {
+            document.getElementById('listaHistorico').style.display = 'none';
+            btn.textContent = '▼';
+        } else {
+            document.getElementById('listaHistorico').style.display = 'block';
+            btn.textContent = '▲';
+        }
+    }
+
+    function toggleHistoricoOleo() {
+        const div = document.getElementById('listaHistorico');
+        const btn = document.getElementById('btnMinimizarHistoricoOleo');
+        historicoMinimizado = !historicoMinimizado;
+        if (historicoMinimizado) {
+            div.style.display = 'none';
+            btn.textContent = '▼';
+        } else {
+            div.style.display = 'block';
+            btn.textContent = '▲';
+        }
+    }
+
+    // ============================================================
+    //  AÇÕES - ESTOQUE
+    // ============================================================
+    function atualizarPorcentagem() {
+        const compra = parseFloat(document.getElementById('precoCompra').value) || 0;
+        const venda = parseFloat(document.getElementById('precoVenda').value) || 0;
+        const lucro = calcularPorcentagem(compra, venda);
+        const el = document.getElementById('porcentagemLucro');
+        el.textContent = `📈 Lucro: ${lucro.toFixed(1)}%`;
+        el.className = 'porcentagem-lucro' + (lucro < 0 ? ' negativa' : '');
+    }
+
+    let qtdAdicao = 1, minimoAdicao = 0;
+    document.getElementById('aumentarQtdAdd').addEventListener('click', function() {
+        qtdAdicao++; document.getElementById('qtdItemDisplay').textContent = qtdAdicao; document.getElementById('qtdItem').value = qtdAdicao;
+    });
+    document.getElementById('diminuirQtdAdd').addEventListener('click', function() {
+        if (qtdAdicao > 1) { qtdAdicao--; document.getElementById('qtdItemDisplay').textContent = qtdAdicao; document.getElementById('qtdItem').value = qtdAdicao; }
+    });
+    document.getElementById('aumentarMinAdd').addEventListener('click', function() {
+        minimoAdicao++; document.getElementById('minimoItemDisplay').textContent = minimoAdicao; document.getElementById('minimoItem').value = minimoAdicao;
+    });
+    document.getElementById('diminuirMinAdd').addEventListener('click', function() {
+        if (minimoAdicao > 0) { minimoAdicao--; document.getElementById('minimoItemDisplay').textContent = minimoAdicao; document.getElementById('minimoItem').value = minimoAdicao; }
+    });
+
+    document.getElementById('categoriaItem').addEventListener('change', function() {
+        const wrapper = document.getElementById('novaCategoriaWrapper');
+        if (this.value === '__nova__') { wrapper.classList.add('ativo'); document.getElementById('novaCategoriaInput').focus(); }
+        else { wrapper.classList.remove('ativo'); document.getElementById('novaCategoriaInput').value = ''; }
+    });
+
+    function adicionarItemEstoque() {
+        const nome = document.getElementById('nomeItem').value.trim();
+        let categoria = document.getElementById('categoriaItem').value;
+        const fornecedor = document.getElementById('fornecedorItem').value.trim();
+        const precoCompra = parseFloat(document.getElementById('precoCompra').value) || 0;
+        const precoVenda = parseFloat(document.getElementById('precoVenda').value) || 0;
+        const qtd = parseInt(document.getElementById('qtdItem').value) || 1;
+        const minimo = parseInt(document.getElementById('minimoItem').value) || 0;
+        if (!nome) { alert('Digite o nome do produto.'); return; }
+        if (qtd < 1) { alert('Quantidade deve ser maior que zero.'); return; }
+        if (categoria === '__nova__') {
+            categoria = document.getElementById('novaCategoriaInput').value.trim();
+            if (!categoria) { alert('Digite o nome da nova categoria.'); return; }
+        }
+        const novoId = estoque.length > 0 ? Math.max(...estoque.map(i => i.id)) + 1 : 1;
+        const novo = { id: novoId, nome, categoria: categoria || 'Geral', fornecedor: fornecedor || '', quantidade: qtd, precoCompra, precoVenda, minimo };
+        estoque.push(novo);
+        salvarEstoque();
+        renderizarEstoque();
+        renderizarVendas();
+        document.getElementById('nomeItem').value = '';
+        document.getElementById('categoriaItem').value = '';
+        document.getElementById('novaCategoriaInput').value = '';
+        document.getElementById('novaCategoriaWrapper').classList.remove('ativo');
+        document.getElementById('fornecedorItem').value = '';
+        document.getElementById('precoCompra').value = '';
+        document.getElementById('precoVenda').value = '';
+        qtdAdicao = 1; document.getElementById('qtdItemDisplay').textContent = '1'; document.getElementById('qtdItem').value = '1';
+        minimoAdicao = 0; document.getElementById('minimoItemDisplay').textContent = '0'; document.getElementById('minimoItem').value = '0';
+        document.getElementById('porcentagemLucro').textContent = '📈 Lucro: 0%';
+        document.getElementById('porcentagemLucro').className = 'porcentagem-lucro';
+        atualizarSelectCategorias();
+    }
+
+    function alterarQuantidade(id, delta) {
+        const item = estoque.find(i => i.id === id);
+        if (!item) return;
+        const nova = item.quantidade + delta;
+        if (nova < 0) { alert('Quantidade não pode ser negativa.'); return; }
+        item.quantidade = nova;
+        salvarEstoque();
+        renderizarEstoque();
+    }
+    function excluirItem(id) {
+        if (!confirm('Remover este item do estoque?')) return;
+        estoque = estoque.filter(i => i.id !== id);
+        salvarEstoque();
+        renderizarEstoque();
+    }
+
+    // ============================================================
+    //  EVENTOS
+    // ============================================================
+    document.addEventListener('DOMContentLoaded', function() {
+        carregarDados();
+        renderizarEstoque();
+        renderizarVendas();
+        renderizarCarrinho();
+        renderizarOrcamento();
+        renderizarOleo();
+
+        document.getElementById('btnMinimizarVendas').addEventListener('click', function() {
+            vendasMinimizado = !vendasMinimizado;
+            document.getElementById('listaVendas').classList.toggle('minimizado', vendasMinimizado);
+            this.textContent = vendasMinimizado ? '▼' : '▲';
+        });
+        document.getElementById('listaVendas').classList.add('minimizado');
+        document.getElementById('btnMinimizarVendas').textContent = '▼';
+
+        document.getElementById('btnMinimizarEstoque').addEventListener('click', function() {
+            estoqueMinimizado = !estoqueMinimizado;
+            document.getElementById('listaEstoque').classList.toggle('minimizado', estoqueMinimizado);
+            this.textContent = estoqueMinimizado ? '▼' : '▲';
+        });
+        document.getElementById('listaEstoque').classList.add('minimizado');
+        document.getElementById('btnMinimizarEstoque').textContent = '▼';
+
+        document.getElementById('btnMinimizarHistoricoOleo').addEventListener('click', toggleHistoricoOleo);
+
+        document.getElementById('filtroData').addEventListener('change', function() {
+            filtroDataAtual = this.value;
+            const lista = document.getElementById('listaVendas');
+            const btn = document.getElementById('btnMinimizarVendas');
+            if (lista.classList.contains('minimizado')) { lista.classList.remove('minimizado'); btn.textContent = '▲'; vendasMinimizado = false; }
+            renderizarVendas();
+        });
+        document.getElementById('btnLimparFiltroData').addEventListener('click', function() {
+            document.getElementById('filtroData').value = '';
+            filtroDataAtual = '';
+            renderizarVendas();
+        });
+
+        document.getElementById('filtroCategoria').addEventListener('change', function() {
+            filtroCategoriaAtual = this.value;
+            const lista = document.getElementById('listaEstoque');
+            const btn = document.getElementById('btnMinimizarEstoque');
+            if (lista.classList.contains('minimizado')) { lista.classList.remove('minimizado'); btn.textContent = '▲'; estoqueMinimizado = false; }
+            renderizarEstoque();
+        });
+
+        document.getElementById('listaVendas').addEventListener('click', function(e) {
+            const btn = e.target.closest('.btn-excluir-venda');
+            if (!btn) return;
+            const id = parseFloat(btn.dataset.id);
+            if (!id) return;
+            excluirVenda(id);
+        });
+
+        document.querySelectorAll('.opcao-pagamento').forEach(btn => {
+            btn.addEventListener('click', function() { processarFinalizacao(this.dataset.metodo); });
+        });
+        document.getElementById('btnCancelarPagamento').addEventListener('click', function() {
+            document.getElementById('modalPagamento').classList.remove('aberto');
+        });
+        document.querySelector('.modal-overlay').addEventListener('click', function(e) {
+            if (e.target === this) document.getElementById('modalPagamento').classList.remove('aberto');
+        });
+
+        document.querySelectorAll('.rodape .tabs button').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.rodape .tabs button').forEach(b => b.classList.remove('ativo'));
+                this.classList.add('ativo');
+                const tab = this.dataset.tab;
+                document.querySelectorAll('.painel').forEach(p => p.classList.remove('ativo'));
+                document.getElementById('painel-' + tab).classList.add('ativo');
+                if (tab === 'vendas') { setTimeout(atualizarResumoVendas, 50); setTimeout(renderizarVendas, 50); }
+                if (tab === 'faltas') { verificarStatusFalta(); renderizarFaltas(); }
+                if (tab === 'orcamento') { renderizarOrcamento(); }
+                if (tab === 'oleo') { renderizarOleo(); }
+            });
+        });
+
+        let qtdFalta = 1;
+        document.getElementById('aumentarQtdFalta').addEventListener('click', function() {
+            qtdFalta++; document.getElementById('qtdFaltaDisplay').textContent = qtdFalta; document.getElementById('qtdFalta').value = qtdFalta;
+        });
+        document.getElementById('diminuirQtdFalta').addEventListener('click', function() {
+            if (qtdFalta > 1) { qtdFalta--; document.getElementById('qtdFaltaDisplay').textContent = qtdFalta; document.getElementById('qtdFalta').value = qtdFalta; }
+        });
+
+        document.getElementById('btnAdicionar').addEventListener('click', adicionarItemEstoque);
+        document.getElementById('precoCompra').addEventListener('input', atualizarPorcentagem);
+        document.getElementById('precoVenda').addEventListener('input', atualizarPorcentagem);
+        document.getElementById('listaEstoque').addEventListener('click', function(e) {
+            const btn = e.target.closest('button');
+            if (!btn) return;
+            const id = parseInt(btn.dataset.id);
+            if (!id) return;
+            if (btn.classList.contains('aumentar')) alterarQuantidade(id, 1);
+            else if (btn.classList.contains('diminuir')) alterarQuantidade(id, -1);
+            else if (btn.classList.contains('excluir')) excluirItem(id);
+        });
+
+        document.getElementById('aumentarQtd').addEventListener('click', function() {
+            const input = document.getElementById('qtdVenda');
+            input.value = parseInt(input.value) + 1;
+        });
+        document.getElementById('diminuirQtd').addEventListener('click', function() {
+            const input = document.getElementById('qtdVenda');
+            let val = parseInt(input.value) || 1;
+            if (val > 1) input.value = val - 1;
+        });
+        document.getElementById('btnAdicionarCarrinho').addEventListener('click', adicionarAoCarrinho);
+        document.getElementById('btnFinalizarVenda').addEventListener('click', finalizarVenda);
+        inputBusca.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); adicionarAoCarrinho(); } });
+
+        document.getElementById('aumentarQtdOrc').addEventListener('click', function() {
+            const input = document.getElementById('qtdOrcamento');
+            input.value = parseInt(input.value) + 1;
+        });
+        document.getElementById('diminuirQtdOrc').addEventListener('click', function() {
+            const input = document.getElementById('qtdOrcamento');
+            let val = parseInt(input.value) || 1;
+            if (val > 1) input.value = val - 1;
+        });
+        document.getElementById('btnAddItemOrc').addEventListener('click', function() {
+            const nome = inputOrcamento.value.trim();
+            const qtd = parseInt(document.getElementById('qtdOrcamento').value) || 1;
+            if (!nome) { alert('Digite o nome da peça.'); return; }
+            const item = buscarItemPorNome(nome);
+            if (!item) { alert('Peça não encontrada no estoque.'); return; }
+            adicionarItemOrcamento(item, qtd);
+            inputOrcamento.value = '';
+            sugestoesOrc.style.display = 'none';
+            document.getElementById('qtdOrcamento').value = '1';
+        });
+        document.getElementById('btnAddServico').addEventListener('click', function() {
+            const desc = document.getElementById('servicoDesc').value.trim();
+            const valor = parseFloat(document.getElementById('servicoValor').value);
+            if (!desc) { alert('Digite a descrição do serviço.'); return; }
+            if (!valor || valor <= 0) { alert('Digite um valor válido para o serviço.'); return; }
+            adicionarServicoOrcamento(desc, valor);
+            document.getElementById('servicoDesc').value = '';
+            document.getElementById('servicoValor').value = '';
+        });
+        document.getElementById('descontoOrc').addEventListener('input', function() { calcularTotalOrcamento(); });
+        document.getElementById('btnEnviarOrcWhats').addEventListener('click', enviarOrcamentoWhatsApp);
+        document.getElementById('btnCopiarOrc').addEventListener('click', copiarOrcamentoTexto);
+        document.getElementById('btnLimparOrc').addEventListener('click', limparOrcamento);
+
+        document.getElementById('inputFalta').addEventListener('input', verificarStatusFalta);
+        document.getElementById('inputFalta').addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); adicionarFalta(); } });
+        document.getElementById('btnAdicionarFalta').addEventListener('click', adicionarFalta);
+        document.getElementById('btnEnviarWhatsApp').addEventListener('click', enviarWhatsAppFaltas);
+    });
+</script>
+</body>
+</html>
